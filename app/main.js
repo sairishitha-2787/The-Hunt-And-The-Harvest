@@ -137,7 +137,7 @@ function renderIntro() {
   countrySelect.setAttribute("aria-describedby", "country-hint");
 
   return [
-    h("h1", {}, "Who Does What"),
+    h("h1", {}, "The Hunt and the Harvest"),
     h("p", {}, "Each of you says, separately, who does ten everyday household tasks. " +
       "Then you see where you agree and where you don't."),
     h("div", { class: "note" },

@@ -8,7 +8,7 @@ The *harvest* is the everyday work of feeding and running a home, the labour thi
 
 **Question:** among people who say they support women working, how many live in households where the housework is actually shared? Measured across 32 countries with ISSP 2022 survey data, plus a local-first tool that shows one household its own split.
 
-**Status:** 32 countries (ISSP 2022, ZA10000 v2.0.0). Analysis complete (Sessions 1–3). Household tool built (Session 4): questions, pass-the-phone, reveal, fair-split planner. Live: [link]
+**Status:** 32 countries (ISSP 2022, ZA10000 v2.0.0). Analysis complete (Sessions 1–3). Household tool built (Session 4): questions, pass-the-phone, reveal, fair-split planner. Live: [https://the-hunt-and-the-harvest.pages.dev]
 
 ## Findings
 
