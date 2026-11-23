@@ -180,6 +180,61 @@ dd { margin: 0; font-weight: 600; }
 }
 .country + .country { border-top: 0; padding-top: 0; margin-top: 6px; }
 
+/* --- Conversation starters --------------------------------------------- */
+.prompt { margin: 8px 0 0; }
+
+/* --- Planner ------------------------------------------------------------- */
+.plan-task h3 { margin-bottom: 10px; }
+.plan-fields {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 12px;
+}
+.plan-fields label {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.plan-fields select, .plan-fields input { min-width: 0; }
+input.invalid { border-color: var(--accent); border-width: 2px; }
+.plan-mode { margin-top: 24px; }
+
+.plan-result { margin-top: 24px; }
+.plan-result h2 { margin-top: 0; font-size: 1.25rem; }
+.plan-result .summary { font-size: 1.0625rem; }
+.plan-result h3 { margin: 16px 0 8px; }
+
+.bar-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 6px;
+}
+.bar-labels > span { display: flex; align-items: center; gap: 6px; }
+.bar-labels > span:last-child { text-align: right; }
+.bar {
+  display: flex;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.bar-a, .bar-b { flex-basis: 0; min-width: 0; }
+/* Solid vs striped, so the two halves differ by more than colour. */
+.bar-a, .key-a { background: var(--accent); }
+.bar-b, .key-b {
+  background: repeating-linear-gradient(45deg, var(--text) 0 3px, var(--surface) 3px 8px);
+}
+.bar-a + .bar-b { border-left: 2px solid var(--bg); }
+.key { display: inline-block; width: 14px; height: 14px; border-radius: 3px; flex: none; }
+
+.suggestions { margin: 0; padding-left: 1.25em; }
+.suggestions li { margin-bottom: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
 }

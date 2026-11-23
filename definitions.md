@@ -156,6 +156,15 @@ The tool in `app/` asks two partners, separately, who does each of the 6 ISSP ta
 
 **Country figures** (6 ISSP tasks only) come from `results/perception_gap.json` via `scripts/export_app_data.py`: the weighted % of partnered men and of partnered women saying the woman always or usually does the task, third-person answers excluded. They are hidden (null) under the same small-group rule as Session 2 (fewer than 50 respondents of either sex). If the couple says which partner is the woman, each answer is also shown as counting, or not, as "the woman does it" by that same measure. Men and women in the survey come from different households, and the tool says so next to the figures.
 
+**Planner** (`app/planner.js`). After the reveal, each task gets an assignment and an optional number of hours a week for the whole task.
+
+- **Starting assignment.** Taken from the answers only where both partners gave the same position: 0–1 → A, 2 → shared, 3–4 → B, both third person → someone else. Every other task starts as shared. No hours are filled in.
+- **Splitting hours.** A or B → all hours to that partner. Shared or taking turns (alternate) → 50/50. Someone else → 0 for both. A task with no hours entered counts 0.
+- **Hours.** A number from 0 to 168. A comma decimal is accepted ("2,5" = 2.5). Anything else is invalid and is flagged, not counted.
+- **Modes.** Household: compares household hours only. Total: compares paid + household hours, and needs paid hours entered for both partners (0 is a valid entry). If either is missing, total mode is unavailable; a missing value is never treated as 0.
+- **Gap.** A's hours minus B's; each partner's share of the couple's total (no share when the total is 0).
+- **Suggestions.** Moves of a single task to A, B or shared that make the absolute gap smaller. At most one per task (its best move), sorted by how much they shrink the gap, at most 3. On a tie within a task, shared wins; ties between tasks keep task order. Tasks done by someone else, or with no hours, are never suggested. No suggestions in total mode without paid hours for both.
+
 ## What this does not measure
 
 - **Couples.** Each respondent reports alone. Men's and women's answers come from different households, so any comparison between them is at the country level only.
@@ -175,3 +184,4 @@ The tool in `app/` asks two partners, separately, who does each of the 6 ISSP ta
 - Nov 10, 2026: exploratory couple's-hours model: own and partner work status dropped from the main version, because "neither works for pay" was unstable with them in (see "Exploratory"). The version with them is reported alongside.
 - Nov 10, 2026: hours-based check fixed as shared if the woman does 40–60% of the couple's housework hours (both ends inclusive). The band was set in the Session 3c instructions before any hours-based result was computed.
 - Nov 18, 2026: "Household tool" section added (positions, agreement rule, third-person rule, country figures). Changes no analysis result.
+- Nov 23, 2026: planner rules added to "Household tool" (starting assignment, 50/50 split for shared and alternate, "someone else" counts 0 and is never suggested, household vs total mode, hours 0–168 with comma decimals, at most 3 suggestions, one per task, ties prefer shared). Changes no analysis result.
