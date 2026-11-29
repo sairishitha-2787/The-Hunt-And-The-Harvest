@@ -4,7 +4,7 @@
 // name. Refreshing the page clears everything.
 
 import { ANSWERS, QUESTIONS } from "./questions.js";
-import { compare, describePosition, toPosition, womanDoesIt } from "./logic.js";
+import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from "./logic.js";
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { routeOf } from "./routes.js";
@@ -26,6 +26,7 @@ function freshState() {
     nameB: "",
     country: "", // code from country_tasks.json, or "" for none
     womanIs: "", // "A", "B" or "" (not said)
+    step: 0, // index into QUESTIONS on the answer-A / answer-B screens
     answers: { A: {}, B: {} },
     plan: null, // set when the planner is first opened; see freshPlan()
     error: "",
@@ -152,23 +153,36 @@ function renderLanding() {
   return [art, h("div", { class: "landing-inner" }, text, bottom)];
 }
 
+// --- The glowing gap (UI brief section 4) -------------------------------------
+// One 5-notch track: a filled dot, a hollow ring and, when they differ, a bar
+// joining them. The bar glows only when `glow` is set (a disagreement, or the
+// landing finding). dot and ring are percentages (0-100), or null for no mark.
+// The track is never the only signal: `label` is its spoken description, and
+// every caller also shows the same facts as text.
+function gapTrack({ dot, ring, glow, label }) {
+  const both = dot !== null && ring !== null;
+  const cls = ["track", glow && "is-glow", (!both || dot === ring) && "no-gap",
+    dot === null && "no-dot", ring === null && "no-ring"].filter(Boolean).join(" ");
+  const track = h("div", { class: cls, role: "img", "aria-label": label },
+    h("div", { class: "track-rule" }),
+    [0, 1, 2, 3, 4].map(() => h("div", { class: "track-tick" })),
+    h("div", { class: "track-gap" }),
+    h("div", { class: "track-ring" }),
+    h("div", { class: "track-dot" }));
+  // CSSOM, not a style attribute: allowed under style-src 'self'.
+  track.style.setProperty("--dot", `${dot ?? 0}%`);
+  track.style.setProperty("--ring", `${ring ?? 0}%`);
+  return track;
+}
+
 function renderFinding(s) {
   const women = Math.round(s.women_pct_mean);
   const men = Math.round(s.men_pct_mean);
-  const track = h("div", {
-    class: "track",
-    role: "img",
-    "aria-label": "Gap between the share of women and the share of men saying the woman " +
+  const track = gapTrack({
+    dot: s.women_pct_mean, ring: s.men_pct_mean, glow: true,
+    label: "Gap between the share of women and the share of men saying the woman " +
       `usually looks after sick family. ${women} percent of women, ${men} percent of men.`,
-  },
-  h("div", { class: "track-rule" }),
-  [0, 1, 2, 3, 4].map(() => h("div", { class: "track-tick" })),
-  h("div", { class: "track-gap" }),
-  h("div", { class: "track-ring" }),
-  h("div", { class: "track-dot" }));
-  // CSSOM, not a style attribute: allowed under style-src 'self'.
-  track.style.setProperty("--women", `${s.women_pct_mean}%`);
-  track.style.setProperty("--men", `${s.men_pct_mean}%`);
+  });
 
   return h("section", { class: "finding", "aria-labelledby": "finding-title" },
     h("h2", { class: "kicker finding-panel-kicker", id: "finding-title" }, "What the survey found"),
@@ -444,30 +458,21 @@ function renderIntro() {
       h("label", { for: "name-B" }, "Second partner's name"),
       nameInput("B")),
     h("div", { class: "field" },
-      h("label", { for: "country" }, "Country (optional)"),
-      h("p", { class: "hint", id: "country-hint" },
-        "Shows how partnered men and women there answered the same six survey questions."),
+      h("label", { for: "country" }, "Country to compare with (optional)"),
       countrySelect),
     h("fieldset", { class: "field" },
-      h("legend", {}, "Which of you is the woman? (optional)"),
-      h("p", { class: "hint" },
-        "Only used to line your answers up with the survey's “the woman does it” figures."),
+      h("legend", {}, "Which of you is the woman? (optional, for the survey figures)"),
       womanOption("", "Prefer not to say / doesn't apply"),
       womanOption("A", womanLabelA),
       womanOption("B", womanLabelB)),
     errorBox(),
     h("button", { type: "submit", class: "primary" }, "Start"),
   );
-  countrySelect.setAttribute("aria-describedby", "country-hint");
 
   return [
     h("h1", {}, "The Hunt and the Harvest"),
-    h("p", {}, "Each of you says, separately, who does ten everyday household tasks. " +
-      "Then you see where you agree and where you don't."),
-    h("div", { class: "note" },
-      h("h2", {}, "Privacy"),
-      h("p", {}, "Nothing leaves this phone. Your answers are not saved or sent anywhere; " +
-        "refreshing the page clears them.")),
+    h("p", {}, "Answer alone, then see where you differ."),
+    privacyLabel(),
     form,
   ];
 }
@@ -487,71 +492,109 @@ function onIntroSubmit(e) {
     app.querySelector("#name-B").focus();
     return;
   }
+  state.step = 0;
   go("answer-A");
 }
 
-function renderAnswers(who) {
-  const mine = state.answers[who];
-  const fieldset = (q, i) => {
-    const legendId = `q-${q.id}-legend`;
-    return h("fieldset", { class: "question", id: `q-${q.id}` },
-      h("legend", { id: legendId }, h("span", { class: "qnum" }, `${i + 1}.`), " ", q.text),
-      ANSWERS.map((a) =>
-        h("label", { class: "choice" },
-          h("input", {
-            type: "radio",
-            name: q.id,
-            value: a.value,
-            checked: mine[q.id] === a.value,
-          }),
-          a.label)),
-    );
-  };
-
-  const issp = QUESTIONS.filter((q) => q.issp);
-  const invisible = QUESTIONS.filter((q) => !q.issp);
-
-  return [
-    h("h1", {}, `${nameOf(who)}'s answers`),
-    privacyLabel(),
-    h("p", {}, `Answer on your own. ${nameOf(otherOf(who))} won't see these until you've both finished.`),
-    h("p", { class: "hint" }, "“Me” means you, ", nameOf(who),
-      "; “my partner” means ", nameOf(otherOf(who)), "."),
-    h("form", { novalidate: true, onsubmit: (e) => onAnswersSubmit(e, who) },
-      h("h2", {}, "Household tasks"),
-      h("p", { class: "hint" }, "The same six questions as the ISSP 2022 survey: in your household, who does this?"),
-      issp.map((q) => fieldset(q, QUESTIONS.indexOf(q))),
-      h("h2", {}, "Invisible work"),
-      h("p", { class: "hint" }, "Tasks that are easy to overlook. Not in the survey, so no country figures."),
-      invisible.map((q) => fieldset(q, QUESTIONS.indexOf(q))),
-      errorBox(),
-      h("button", { type: "submit", class: "primary" },
-        who === "A" ? "Done: hide my answers" : "Done: show our results"),
-    ),
-  ];
+// --- Questions: one per screen (UI brief sections 5 and 8) -------------------
+// A native range input on the shared scale, always A on the left and B on the
+// right for both partners, so "me" and "my partner" never need translating.
+// fromPosition() turns the slider back into that partner's own answer.
+// Unanswered: the handle is shown as a dashed ring and the value reads "Not
+// answered yet" until the slider is used or "a third person" is ticked.
+function scaleEnds() {
+  return [`Always ${state.nameA}`, "Shared", `Always ${state.nameB}`];
 }
 
-function onAnswersSubmit(e, who) {
-  e.preventDefault();
-  const form = e.target;
-  const answers = {};
-  const missing = [];
-  for (const q of QUESTIONS) {
-    const value = form.elements[q.id].value;
-    if (value) answers[q.id] = value;
-    else missing.push(q);
-  }
-  state.answers[who] = answers;
-  if (missing.length) {
-    const n = missing.length;
-    state.error = `${n} question${n === 1 ? "" : "s"} still need${n === 1 ? "s" : ""} an answer: ` +
-      missing.map((q) => q.text).join("; ") + ".";
-    render();
-    for (const q of missing) app.querySelector(`#q-${q.id}`).classList.add("missing");
-    app.querySelector(`#q-${missing[0].id} input`).focus();
-    return;
-  }
-  go(who === "A" ? "pass" : "reveal");
+function renderAnswers(who) {
+  const i = state.step;
+  const q = QUESTIONS[i];
+  const total = QUESTIONS.length;
+  const last = i === total - 1;
+  const saved = state.answers[who][q.id];
+  let third = saved === "third_person";
+  let touched = saved !== undefined && !third; // slider has a real answer
+
+  const valueText = (slider) => {
+    if (third) return describePosition(null, state.nameA, state.nameB);
+    if (!touched) return "Not answered yet";
+    return describePosition(Number(slider.value), state.nameA, state.nameB);
+  };
+
+  const output = h("p", { class: "range-value", id: "pos-value" });
+  const slider = h("input", {
+    id: "pos", name: "pos", type: "range", min: "0", max: "4", step: "1",
+    value: touched ? String(toPosition(saved, who)) : "2",
+    class: touched ? "range" : "range is-unset",
+    disabled: third,
+  });
+  const update = () => {
+    slider.classList.toggle("is-unset", !touched && !third);
+    slider.disabled = third;
+    const text = valueText(slider);
+    slider.setAttribute("aria-valuetext", text);
+    output.textContent = text;
+  };
+  const markTouched = () => { if (!touched) { touched = true; update(); } };
+  slider.addEventListener("input", () => { touched = true; update(); });
+  slider.addEventListener("click", markTouched); // a tap on the current value counts
+  slider.addEventListener("keydown", (e) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]
+      .includes(e.key)) markTouched();
+  });
+  const thirdBox = h("input", {
+    type: "checkbox", id: "third", name: "third", checked: third,
+    onchange: (e) => { third = e.target.checked; update(); },
+  });
+  update();
+
+  const answerNow = () => (third ? "third_person" : touched ? fromPosition(Number(slider.value), who) : undefined);
+  const keep = () => {
+    const a = answerNow();
+    if (a) state.answers[who][q.id] = a;
+  };
+
+  const back = () => {
+    keep();
+    if (i > 0) { state.step = i - 1; go(state.screen); }
+    else go("intro");
+  };
+  const onSubmit = (e) => {
+    e.preventDefault();
+    const a = answerNow();
+    if (!a) {
+      state.error = "Choose an answer: move the slider, or tick “Done by a third person”.";
+      render();
+      app.querySelector("#pos").focus();
+      return;
+    }
+    state.answers[who][q.id] = a;
+    if (!last) { state.step = i + 1; go(state.screen); }
+    else go(who === "A" ? "pass" : "reveal");
+  };
+
+  return [
+    h("p", { class: "turn" }, h("span", { class: "kicker" }, "Answering now"), " ", nameOf(who)),
+    h("h1", { class: "task-title" },
+      h("span", { class: "step" },
+        `Question ${i + 1} of ${total} · ${q.issp ? "Household task" : "Invisible work"}`),
+      q.text),
+    i === 0 ? h("p", { class: "hint" },
+      `${nameOf(otherOf(who))} won’t see these until you’re both done.`) : null,
+    h("form", { novalidate: true, onsubmit: onSubmit },
+      h("label", { for: "pos", class: "range-label" }, "In your household, who does this?"),
+      slider,
+      h("div", { class: "range-ends", "aria-hidden": "true" }, scaleEnds().map((t) => h("span", {}, t))),
+      output,
+      h("label", { class: "choice", for: "third" }, thirdBox, "Done by a third person, not either of you"),
+      errorBox(),
+      h("div", { class: "step-nav" },
+        who === "B" && i === 0 ? null
+          : h("button", { type: "button", class: "secondary", onclick: back }, "Back"),
+        h("button", { type: "submit", class: "primary" },
+          !last ? "Next" : who === "A" ? "Done: hide my answers" : "Done: show our results"))),
+    privacyLabel(),
+  ];
 }
 
 function renderPass() {
@@ -560,35 +603,31 @@ function renderPass() {
     h("p", {}, `${state.nameA}'s answers are hidden.`),
     h("p", {}, `${state.nameB}, answer the same questions on your own. ` +
       "You'll both see the results at the end."),
-    h("button", { type: "button", class: "primary", onclick: () => go("answer-B") },
+    h("button", { type: "button", class: "primary", onclick: () => { state.step = 0; go("answer-B"); } },
       `I'm ${state.nameB}: start`),
   ];
 }
 
+// One line per task: the country figure, plus (if the couple said which of
+// them is the woman) whether each answer counts as "the woman does it".
 function countryLines(q, A, B) {
   if (!q.issp || !state.country || !countryData) return null;
   const c = countryData.countries[state.country];
   const t = c.tasks[q.id];
   if (t.men_pct === null || t.women_pct === null) {
-    return h("p", { class: "country" },
-      `Too few survey respondents in ${c.name} to show figures for this task.`);
+    return h("p", { class: "country" }, `${c.name}: too few survey respondents for this task.`);
   }
-  const lines = [
-    h("p", { class: "country" },
-      `In ${c.name}, ${fmtPct(t.men_pct)} of partnered men and ${fmtPct(t.women_pct)} ` +
-      "of partnered women say the woman always or usually does this."),
-  ];
+  let yours = "";
   if (state.womanIs) {
-    const says = (who, pos) => {
+    const counts = (who, pos) => {
       const w = womanDoesIt(pos, state.womanIs);
-      if (w === null) return `${nameOf(who)}: a third person does it (left out of the survey figure)`;
-      return `${nameOf(who)}: ${w ? "yes" : "no"}`;
+      return `${nameOf(who)} ${w === null ? "n/a" : w ? "yes" : "no"}`;
     };
-    lines.push(h("p", { class: "country" },
-      "Does your answer count as “the woman does it”? ",
-      `${says("A", A)}. ${says("B", B)}.`));
+    yours = ` You: ${counts("A", A)}, ${counts("B", B)}.`;
   }
-  return lines;
+  return h("p", { class: "country" },
+    `${c.name}: men ${fmtPct(t.men_pct)}, women ${fmtPct(t.women_pct)} say the woman does it.` +
+    yours);
 }
 
 function fmtPct(x) {
@@ -636,50 +675,48 @@ function talkSection(rows) {
   ];
 }
 
+// Reveal: one row per task with the glowing-gap track ("Phone · reveal" mockup).
+// Partner A is the filled dot, partner B the hollow ring, on the same scale as
+// the question slider. Every row also says its verdict and both answers in text.
+const VERDICT_TEXT = { agree: "Agree", "slightly different": "Slightly different", disagree: "Disagree" };
+
+function revealRow({ q, A, B, verdict }) {
+  const say = (p) => describePosition(p, state.nameA, state.nameB);
+  const both = `${state.nameA}: ${say(A)}. ${state.nameB}: ${say(B)}.`;
+  const pct = (p) => (p === null ? null : p * 25);
+  return h("li", { class: "reveal-row" },
+    h("h3", {}, q.text),
+    h("p", { class: `verdict verdict-${verdict.replace(" ", "-")}` }, VERDICT_TEXT[verdict]),
+    gapTrack({ dot: pct(A), ring: pct(B), glow: verdict === "disagree",
+      label: `${both} Result: ${VERDICT_TEXT[verdict]}.` }),
+    h("div", { class: "track-ends", "aria-hidden": "true" }, scaleEnds().map((t) => h("span", {}, t))),
+    // Same facts as the track's spoken label, so hidden from screen readers.
+    h("p", { class: "says", "aria-hidden": "true" }, both),
+    countryLines(q, A, B));
+}
+
 function renderReveal() {
   const rows = revealRows();
   const count = (v) => rows.filter((r) => r.verdict === v).length;
-
-  const tagClass = { agree: "tag", "slightly different": "tag tag-slight", disagree: "tag tag-disagree" };
-  const tagText = { agree: "Agree", "slightly different": "Slightly different", disagree: "Disagree" };
-
-  const card = ({ q, A, B, verdict }) =>
-    h("li", { class: "card" },
-      h("div", { class: "card-head" },
-        h("h3", {}, q.text),
-        h("span", { class: tagClass[verdict] }, tagText[verdict])),
-      h("dl", {},
-        h("div", {}, h("dt", {}, `${state.nameA} says`),
-          h("dd", {}, describePosition(A, state.nameA, state.nameB))),
-        h("div", {}, h("dt", {}, `${state.nameB} says`),
-          h("dd", {}, describePosition(B, state.nameA, state.nameB)))),
-      countryLines(q, A, B));
-
+  const allAgree = count("agree") === rows.length;
   const country = state.country && countryData ? countryData.countries[state.country] : null;
 
   return [
-    h("h1", {}, "Your results"),
+    h("h1", {}, allAgree ? "Where you agree" : "Where you differ"),
     privacyLabel(),
-    privacyReminder(),
-    h("p", { class: "summary" },
-      `Agree on ${count("agree")}, slightly different on ${count("slightly different")}, ` +
-      `disagree on ${count("disagree")} of ${rows.length} tasks.`),
-    h("p", { class: "hint" },
-      "“Slightly different” means one step apart, for example “usually” vs “always”, " +
-      "or “about equal” vs “usually”. Two or more steps apart is “disagree”."),
+    h("p", { class: "legend", "aria-hidden": "true" },
+      h("span", {}, `● ${state.nameA}`), h("span", {}, `○ ${state.nameB}`),
+      h("span", {}, "The glow marks two or more steps apart.")),
     h("h2", {}, "Household tasks"),
-    h("ul", { class: "cards" }, rows.filter((r) => r.q.issp).map(card)),
+    h("ul", { class: "reveal-rows" }, rows.filter((r) => r.q.issp).map(revealRow)),
     h("h2", {}, "Invisible work"),
-    h("ul", { class: "cards" }, rows.filter((r) => !r.q.issp).map(card)),
+    h("ul", { class: "reveal-rows" }, rows.filter((r) => !r.q.issp).map(revealRow)),
     country
       ? h("p", { class: "hint" },
-          `Country figures: ISSP 2022 (ZA10000 v2.0.0), weighted, ${country.name}. ` +
-          "Men and women in the survey come from different households, so the figures " +
-          "compare how men and women describe their homes, not couples' agreement. " +
-          "Answers of “done by a third person” are left out.")
+          "Survey men and women are different households.")
       : null,
     ...talkSection(rows),
-    h("button", { type: "button", class: "primary", onclick: () => go("planner") },
+    h("button", { type: "button", class: "primary pill", onclick: () => go("planner") },
       "Plan who does what"),
     startOverButton(),
   ];

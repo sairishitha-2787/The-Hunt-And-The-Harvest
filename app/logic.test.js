@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { compare, describePosition, toPosition, womanDoesIt } from "./logic.js";
+import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from "./logic.js";
 import { ANSWERS, QUESTIONS } from "./questions.js";
 
 test("toPosition: partner A's answers run 0 to 4", () => {
@@ -91,4 +91,26 @@ test("questions: 6 ISSP items first, then 4 invisible-work items", () => {
   );
   assert.equal(QUESTIONS.filter((q) => !q.issp).length, 4);
   assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, 10);
+});
+
+test("fromPosition: the slider runs Always A (0) to Always B (4) for both partners", () => {
+  assert.equal(fromPosition(0, "A"), "always_me");
+  assert.equal(fromPosition(4, "A"), "always_partner");
+  assert.equal(fromPosition(0, "B"), "always_partner");
+  assert.equal(fromPosition(4, "B"), "always_me");
+  assert.equal(fromPosition(2, "B"), "equal");
+  assert.equal(fromPosition(null, "B"), "third_person");
+});
+
+test("fromPosition undoes toPosition for every answer and partner", () => {
+  for (const who of ["A", "B"]) {
+    for (const a of ANSWERS) assert.equal(fromPosition(toPosition(a.value, who), who), a.value);
+  }
+});
+
+test("fromPosition: rejects positions off the scale and unknown partners", () => {
+  assert.throws(() => fromPosition(5, "A"));
+  assert.throws(() => fromPosition(1.5, "A"));
+  assert.throws(() => fromPosition(-1, "B"));
+  assert.throws(() => fromPosition(2, "C"));
 });

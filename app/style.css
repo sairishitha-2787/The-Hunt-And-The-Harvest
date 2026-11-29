@@ -97,7 +97,7 @@ a { color: var(--accent); }
 }
 
 /* --- Panels -------------------------------------------------------------- */
-.note, .card, .question {
+.note, .card {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -107,7 +107,7 @@ a { color: var(--accent); }
 .note h2 { margin-top: 0; font-size: 1.0625rem; }
 
 /* Task names */
-.card h3, .question legend { font-family: var(--font-task); font-weight: 400; }
+.card h3, .task-title, .reveal-row h3 { font-family: var(--font-task); font-weight: 400; }
 .note p:last-child { margin-bottom: 0; }
 
 /* --- Form fields --------------------------------------------------------- */
@@ -133,18 +133,6 @@ input[type="text"], select {
   border-radius: 8px;
 }
 select:disabled { opacity: 0.7; }
-
-.question { margin: 0 0 16px; }
-.question legend {
-  float: left; /* keeps the legend inside the padded panel */
-  width: 100%;
-  font-weight: 600;
-  margin-bottom: 10px;
-  padding: 0;
-}
-.question legend + * { clear: both; }
-.question.missing { border-color: var(--accent); border-width: 2px; }
-.qnum { font-variant-numeric: tabular-nums; }
 
 /* Whole row is the tap target. */
 .choice {
@@ -201,34 +189,6 @@ button:active { transform: translateY(1px); }
 
 .cards { list-style: none; margin: 0; padding: 0; }
 .card { margin: 0 0 12px; }
-.card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.tag {
-  flex: none;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.2;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 2px solid var(--line);
-  color: var(--text);
-  background: transparent;
-}
-.tag-slight { border-color: var(--accent); }
-.tag-disagree { background: var(--btn-bg); border-color: var(--btn-bg); color: var(--btn-text); }
-
-dl { margin: 0; }
-dl > div { display: flex; flex-wrap: wrap; gap: 0 8px; margin-bottom: 4px; }
-dt { font-weight: 400; }
-dt::after { content: ":"; }
-dd { margin: 0; font-weight: 600; }
-
 .country {
   font-size: 0.9375rem;
   margin: 10px 0 0;
@@ -236,6 +196,68 @@ dd { margin: 0; font-weight: 600; }
   border-top: 1px solid var(--line);
 }
 .country + .country { border-top: 0; padding-top: 0; margin-top: 6px; }
+
+/* --- Questions: one per screen ----------------------------------------- */
+.turn { margin: 0 0 20px; font-weight: 600; }
+.turn .kicker { display: inline; margin-right: 6px; }
+.task-title { font-style: normal; font-size: 1.75rem; line-height: 1.2; text-shadow: none; }
+.step { display: block; margin-bottom: 8px; font-family: var(--font-body); font-size: 12px;
+  font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.range-label { display: block; font-weight: 600; margin: 24px 0 8px; }
+
+/* Native range input, restyled: 28px ring handle with a 16px dot (brief section 3).
+   Unanswered (.is-unset): a dashed ring with no dot, and the value text says so. */
+.range {
+  -webkit-appearance: none; appearance: none;
+  display: block; width: calc(100% - 28px); margin: 0 14px; height: 44px;
+  background: transparent; cursor: pointer;
+}
+.range::-webkit-slider-runnable-track { height: 2px; background: var(--line); }
+.range::-moz-range-track { height: 2px; background: var(--line); }
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 28px; height: 28px; margin-top: -13px; border-radius: 50%;
+  border: 2px solid var(--text);
+  background: radial-gradient(circle, var(--text) 0 7px, var(--bg) 8px);
+}
+.range::-moz-range-thumb {
+  width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid var(--text);
+  background: radial-gradient(circle, var(--text) 0 7px, var(--bg) 8px);
+}
+.range.is-unset::-webkit-slider-thumb { border-style: dashed; border-color: var(--muted); background: var(--bg); }
+.range.is-unset::-moz-range-thumb { border-style: dashed; border-color: var(--muted); background: var(--bg); }
+.range:disabled { cursor: not-allowed; opacity: .45; }
+/* Focus ring on the whole control: thumbs can't take an outline everywhere. */
+.range:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.range-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); }
+.range-ends span { flex: 1; }
+.range-ends span:nth-child(2) { text-align: center; }
+.range-ends span:last-child { text-align: right; }
+.range-value { margin: 12px 0 4px; font-size: 1.125rem; font-weight: 600; }
+.range + .range-ends { margin-top: 2px; }
+form .choice { margin-top: 16px; }
+
+.step-nav { display: flex; gap: 12px; margin-top: 24px; }
+.step-nav button { margin: 0; flex: 1; }
+.step-nav button.primary { flex: 2; }
+.wrap > .privacy-label:last-child { margin: 24px 0 0; }
+
+/* --- Reveal ("Phone · reveal" mockup) --------------------------------------- */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
+.reveal-rows { list-style: none; margin: 0; padding: 0; }
+.reveal-row { padding: 16px 0 18px; border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
+.reveal-row h3 { font-size: 1.375rem; line-height: 1.25; }
+.verdict { margin: 2px 0 0; font-size: 14px; letter-spacing: .04em; color: var(--muted); }
+.verdict-disagree { color: var(--text); font-weight: 600; }
+.reveal-row .track-ends { gap: 8px; }
+.reveal-row .track-ends span { flex: 1; }
+.reveal-row .track-ends span:nth-child(2) { text-align: center; }
+.reveal-row .track-ends span:last-child { text-align: right; }
+.says { margin: 8px 0 0; font-size: 0.9375rem; }
+.reveal-row .country { border-top: 0; padding-top: 0; margin-top: 6px; color: var(--muted); }
+button.pill.primary { margin-top: 24px; }
 
 /* --- Conversation starters --------------------------------------------- */
 .prompt { margin: 8px 0 0; }
@@ -372,8 +394,9 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 }
 .figure-caption { max-width: 150px; }
 
-/* Gap track: women = filled dot, men = hollow ring, the glowing bar is the gap.
-   --women and --men are set from country_tasks.json (summary block). */
+/* Gap track (UI brief section 4): filled dot, hollow ring, and a bar joining
+   them. The bar glows only on .is-glow (a disagreement, or the landing
+   finding). --dot and --ring are percentages set by gapTrack() in main.js. */
 .track { position: relative; height: 40px; margin: 10px 16px 0; }
 .track-rule { position: absolute; top: 20px; left: 0; right: 0; height: 1px; background: var(--line); }
 .track-tick { position: absolute; top: 14px; width: 1px; height: 12px; background: var(--line); }
@@ -385,26 +408,30 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .track-gap {
   position: absolute;
   top: 18px;
-  left: min(var(--women), var(--men));
-  width: calc(max(var(--women), var(--men)) - min(var(--women), var(--men)));
+  left: min(var(--dot), var(--ring));
+  width: calc(max(var(--dot), var(--ring)) - min(var(--dot), var(--ring)));
   height: 4px;
   background: var(--text);
+}
+.track.is-glow .track-gap {
   box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 95%, white), 0 0 40px color-mix(in srgb, var(--glow) 50%, transparent);
 }
+.track.no-gap .track-gap, .track.no-dot .track-dot, .track.no-ring .track-ring { display: none; }
 .track-ring {
   position: absolute;
   top: 6px;
-  left: calc(var(--men) - 14px);
+  left: calc(var(--ring) - 14px);
   width: 28px;
   height: 28px;
   box-sizing: border-box;
   border: 2px solid var(--text);
   border-radius: 50%;
+  background: var(--bg); /* hides the tick and bar end inside the ring */
 }
 .track-dot {
   position: absolute;
   top: 12px;
-  left: calc(var(--women) - 8px);
+  left: calc(var(--dot) - 8px);
   width: 16px;
   height: 16px;
   border-radius: 50%;

@@ -20,6 +20,21 @@ export function toPosition(answer, who) {
   return who === "A" ? FROM_A[answer] : 4 - FROM_A[answer];
 }
 
+const ANSWER_AT = ["always_me", "usually_me", "equal", "usually_partner", "always_partner"];
+
+/**
+ * The inverse of toPosition: a slider position (0-4, always A on the left)
+ * back to that partner's own answer. null -> "third_person".
+ */
+export function fromPosition(position, who) {
+  if (who !== "A" && who !== "B") throw new Error(`who must be "A" or "B", got ${who}`);
+  if (position === null) return "third_person";
+  if (!Number.isInteger(position) || position < 0 || position > 4) {
+    throw new Error(`Unknown position: ${position}`);
+  }
+  return ANSWER_AT[who === "A" ? position : 4 - position];
+}
+
 /**
  * Compare two positions: "agree" (same), "slightly different" (1 apart),
  * "disagree" (2 or more apart).
