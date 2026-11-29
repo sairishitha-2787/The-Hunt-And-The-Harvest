@@ -477,19 +477,22 @@ button.pill {
 .wrap > .privacy-label { margin: 0 0 16px; }
 
 @media (min-width: 900px) {
+  /* The art spans the whole width; one gradient keeps the text column dark
+     and fades to transparent past it (no hard edge). Contrast of text over
+     the composited art is checked in the browser, not just token pairs. */
   .landing-art img {
-    left: auto;
-    right: 0;
+    left: 0;
     top: 0;
-    width: 75%;
+    width: 100%;
     height: 100%;
     object-position: 55% 45%;
   }
   .landing-art::before {
     top: 0;
-    width: 64%;
+    width: 100%;
     height: 100%;
-    background: linear-gradient(90deg, rgb(3 8 12 / .92) 0%, rgb(3 8 12 / .6) 60%, rgb(3 8 12 / 0) 100%);
+    background: linear-gradient(90deg,
+      rgb(3 8 12 / .94) 0%, rgb(3 8 12 / .9) 40%, rgb(3 8 12 / .75) 58%, rgb(3 8 12 / 0) 85%);
   }
   .landing-art::after { display: none; }
   .deco-l { left: 72px; top: 150px; }
@@ -533,7 +536,7 @@ button.pill {
 
 /* --- Country view (#/countries) --------------------------------------------
    Women: filled dot, men: hollow ring, same ink (shape, not hue). Small groups:
-   muted ink, dashed whisker, and a text label. Highlight: tinted band + bold. */
+   muted ink, dashed whisker, and a text label. */
 .chart-legend {
   list-style: none; margin: 0 0 12px; padding: 0;
   display: flex; flex-wrap: wrap; gap: 4px 20px;
@@ -547,14 +550,12 @@ button.pill {
 .dotplot text { fill: var(--text); font-size: 14px; }
 .dotplot .tick { fill: var(--muted); }
 .dotplot .micro { fill: var(--muted); font-size: 12px; letter-spacing: 0.06em; }
-.dotplot .name.is-hl { font-weight: 600; }
 .dotplot .name.is-small { fill: var(--muted); }
 .dotplot .grid { stroke: var(--line); stroke-opacity: 0.35; stroke-width: 1; }
 .dotplot .mid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
 .dotplot .section-rule { stroke: var(--line); stroke-width: 1; }
 .dotplot .hit { fill: transparent; }
 .dotplot .mark:hover .whisker { stroke: var(--text); }
-.hl { fill: var(--accent); fill-opacity: 0.16; }
 .whisker { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
 .dot-woman { fill: var(--text); }
 .dot-man { fill: var(--bg); stroke: var(--text); stroke-width: 2; }
@@ -574,19 +575,52 @@ button.pill {
 .data-table tbody th { font-weight: 400; }
 .data-table .num { text-align: right; white-space: nowrap; }
 .data-table th:last-child, .data-table td:last-child { padding-right: 0; white-space: normal; }
-.data-table tbody.is-hl { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.data-table tbody.is-hl th { font-weight: 600; padding-left: 6px; }
 .data-table tr.is-small td { color: var(--muted); }
 .data-table .under { display: block; white-space: nowrap; }
 .data-table .table-section { color: var(--muted); font-weight: 600; padding-top: 16px; }
 
-/* --- Methods and limits (#/methods) --------------------------------------- */
-.methods-section { margin-top: 28px; }
+/* --- Methods and limits (#/methods): three cards, a row from 900px ------- */
+.methods-grid { display: grid; gap: 16px; margin-top: 8px; }
+.methods-card h2 { margin: 0 0 12px; font-family: var(--font-display); font-style: italic;
+  font-weight: 400; font-size: 1.75rem; line-height: 1.1; }
+.methods-card p { margin: 0 0 12px; }
+.methods-card p:last-child { margin-bottom: 0; }
 .method-list { margin: 0; padding-left: 1.25em; }
-.method-list li { margin: 0 0 8px; }
+.method-list li { margin: 0 0 10px; }
+.method-list li:last-child { margin-bottom: 0; }
 .source { color: var(--muted); font-size: 0.875rem; }
-.methods-more { margin-top: 28px; }
-.verdict { margin: 0 0 4px; }
+.methods-more { margin-top: 24px; }
+@media (min-width: 900px) {
+  .wrap.wrap-wide { max-width: 1120px; padding-left: 32px; padding-right: 32px; }
+  .methods-grid { grid-template-columns: repeat(3, 1fr); align-items: start; }
+}
+
+/* --- Country view: verdict cards, chart toggle, table in <details> ------- */
+.verdict-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
+.verdict-card h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+.verdict-card dl { margin: 0; }
+.verdict-card dl > div { display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; padding: 4px 0; border-top: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }
+.verdict-card dt { font-size: 0.875rem; color: var(--muted); }
+.verdict-card .verdict-n { margin: 0; font-family: var(--font-display); font-style: italic;
+  font-size: 1.75rem; line-height: 1; font-variant-numeric: lining-nums; }
+.verdict-foot { margin: 8px 0 0; font-size: 0.875rem; color: var(--muted); }
+@media (max-width: 359px) { .verdict-cards { grid-template-columns: 1fr; } }
+
+/* Picked country: one card, same marks as the chart. */
+.picked:empty { display: none; }
+.picked-card { margin: 0 0 16px; }
+.picked-card h3 { font-family: var(--font-task); font-weight: 400; font-size: 1.375rem; margin: 0 0 4px; }
+.dotplot.mini { min-width: 0; max-width: 320px; }
+.picked-lines { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums; }
+.picked-lines li { margin: 0 0 4px; }
+.picked-lines li.is-small { color: var(--muted); }
+
+button.chart-toggle { width: auto; margin: 0 0 16px; padding: 10px 16px; }
+.table-details { margin: 24px 0 0; }
+.table-details summary { cursor: pointer; padding: 10px 0; font-weight: 600; font-size: 1.0625rem; }
+.table-details[open] summary { margin-bottom: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }

@@ -25,6 +25,7 @@ export const SAMPLE_FLOW = [
 export const SECTIONS = [
   {
     id: "basics",
+    title: "The data",
     items: [
       { lead: "Data.",
         text: "ISSP 2022 survey, 32 countries.",

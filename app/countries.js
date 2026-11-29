@@ -2,7 +2,6 @@
 // tested in Node. Every number shown comes from app/data/say_do.json; these
 // functions only order and format it, they never compute a new estimate.
 
-export const HIGHLIGHT = ["IN", "DE", "NL"]; // India, Germany, Netherlands
 export const SEXES = ["woman", "man"];
 export const SEX_LABEL = { man: "Men", woman: "Women" };
 
@@ -45,4 +44,30 @@ export function groupText(country, sex, minGroup) {
   const small = g.small_group ? `, fewer than ${minGroup} respondents` : "";
   return `${country.name}, ${SEX_LABEL[sex].toLowerCase()}: ${pct(g.share)}% ` +
     `(95% CI ${ciText(g)}%), n = ${g.n}${small}`;
+}
+
+// "Pick a country": every country once, by name.
+export function pickList(countries) {
+  return [...countries].sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => ({ code: c.code, name: c.name }));
+}
+
+const VERDICT_WORD = {
+  clear_majority: "Clear majority share",
+  clear_minority: "Clear minority share",
+  unclear: "Unclear",
+};
+
+// The JSON's own verdict as a word. Small groups have none (definitions.md):
+// they say "under 50" instead.
+export function verdictWord(group, minGroup) {
+  if (group.small_group) return `Under ${minGroup}: no verdict`;
+  return VERDICT_WORD[group.verdict];
+}
+
+// One line of text per group for the picked-country card.
+export function resultText(country, sex, minGroup) {
+  const g = country[sex];
+  return `${SEX_LABEL[sex]}: ${pct(g.share)}% (95% CI ${ciText(g)}%), n = ${g.n}. ` +
+    `${verdictWord(g, minGroup)}.`;
 }

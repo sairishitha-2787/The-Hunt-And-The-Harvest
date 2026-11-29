@@ -8,7 +8,7 @@ import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { routeOf } from "./routes.js";
-import { HIGHLIGHT, SEX_LABEL, ciText, groupText, orderCountries, pct, smallNote }
+import { SEX_LABEL, ciText, groupText, orderCountries, pct, pickList, resultText, smallNote }
   from "./countries.js";
 import { COMMIT_URL, FULL_METHODS, REPO, SAMPLE_FLOW, SECTIONS } from "./methods.js";
 
@@ -88,7 +88,7 @@ const screens = {
 function render() {
   const route = routeOf(location.hash);
   const isLanding = route === "/" && state.screen === "landing";
-  app.className = isLanding ? "landing" : "wrap";
+  app.className = isLanding ? "landing" : route === "/methods" ? "wrap wrap-wide" : "wrap";
   app.replaceChildren(...ROUTES[route]());
   window.scrollTo(0, 0);
   // Move focus to the new heading so screen readers announce the new screen.
@@ -215,6 +215,52 @@ function gapLabel() {
 
 // Every number on this page comes from say_do.json; countries.js only orders
 // and rounds it. If the file fails to load, no figures are shown.
+// Page state, in memory only (never in the URL): the picked country and
+// whether the full chart is open.
+let pickedCountry = "";
+let showAllCountries = false;
+
+function verdictCard(sex, c, minGroup) {
+  const row = (n, label) => h("div", {}, h("dt", {}, label), h("dd", { class: "verdict-n" }, String(n)));
+  return h("section", { class: "card verdict-card", "aria-labelledby": `vc-${sex}` },
+    h("h2", { id: `vc-${sex}` }, `${SEX_LABEL[sex]}’s reports`),
+    h("dl", {},
+      row(c.clear_majority, "Clear majority share"),
+      row(c.clear_minority, "Clear minority share"),
+      row(c.unclear, "Unclear")),
+    h("p", { class: "verdict-foot" },
+      `${c.ranked} countries counted; ${c.small_group} under ${minGroup} left out.`));
+}
+
+// The picked country: women's and men's shares as the filled dot and hollow
+// ring with 95% CI whiskers, plus every number and the verdict in text.
+function pickedCard(c, minGroup) {
+  // 320 units: fits the card on a 390px phone at full scale, so 14px text
+  // stays 14px (the full chart uses 358 and scrolls instead).
+  const W = 320, X0 = 64, X1 = 296;
+  const x = (share) => X0 + share * (X1 - X0);
+  const axis = [0, 0.5, 1].flatMap((t) => [
+    svg("line", { class: t === 0.5 ? "mid" : "grid", x1: x(t), x2: x(t), y1: 20, y2: 66 }),
+    svg("text", { class: "tick", x: x(t), y: 14, "text-anchor": "middle" }, `${t * 100}%`),
+  ]);
+  const row = (sex, cy) => {
+    const g = c[sex];
+    return svg("g", { class: g.small_group ? "mark is-small" : "mark" },
+      svg("text", { class: "name", x: 0, y: cy + 5 }, SEX_LABEL[sex]),
+      svg("line", { class: "whisker", x1: x(g.ci_low), x2: x(g.ci_high), y1: cy, y2: cy }),
+      svg("circle", { class: `dot-${sex}`, cx: x(g.share), cy, r: 5 }));
+  };
+  return h("section", { class: "card picked-card", "aria-labelledby": "picked-name" },
+    h("h3", { id: "picked-name" }, c.name),
+    // The text lines below carry the same numbers, so the drawing is hidden
+    // from screen readers.
+    svg("svg", { class: "dotplot mini", viewBox: `0 0 ${W} 72`, "aria-hidden": "true" },
+      ...axis, row("woman", 34), row("man", 56)),
+    h("ul", { class: "picked-lines" },
+      ["woman", "man"].map((sex) => h("li", { class: c[sex].small_group ? "is-small" : null },
+        resultText(c, sex, minGroup)))));
+}
+
 function renderCountries() {
   if (!sayDo) {
     return [
@@ -226,29 +272,52 @@ function renderCountries() {
     ];
   }
   const { counts, min_group: minGroup } = sayDo;
-  const order = orderCountries([...sayDo.countries]);
-  const india = sayDo.countries.find((c) => c.code === "IN");
-  // Two-line intro: one line per sex, counts from the JSON.
-  const verdictLine = (sex) => {
-    const c = counts[sex];
-    return h("p", { class: "verdict" }, h("strong", {}, `${SEX_LABEL[sex]}: `),
-      `clear majority share in ${c.clear_majority} of ${c.ranked} countries, ` +
-      `clear minority in ${c.clear_minority}, unclear in ${c.unclear}.`);
+  const all = orderCountries([...sayDo.countries]);
+  const byCode = Object.fromEntries(sayDo.countries.map((c) => [c.code, c]));
+
+  // Picker: redraws only the result, so focus stays on the select.
+  const result = h("div", { class: "picked", "aria-live": "polite" });
+  const showPicked = () => result.replaceChildren(
+    pickedCountry && byCode[pickedCountry] ? pickedCard(byCode[pickedCountry], minGroup) : "");
+  const select = h("select", {
+    id: "country-pick",
+    onchange: (e) => { pickedCountry = e.target.value; showPicked(); },
+  },
+  h("option", { value: "", selected: !pickedCountry }, "Choose a country"),
+  pickList(sayDo.countries).map((c) =>
+    h("option", { value: c.code, selected: c.code === pickedCountry }, c.name)));
+  showPicked();
+
+  // Full chart: closed by default; the toggle keeps focus.
+  const chartBox = h("div", { class: "chart-scroll", id: "country-chart" });
+  const toggle = h("button", { type: "button", class: "secondary chart-toggle",
+    "aria-controls": "country-chart" });
+  const draw = () => {
+    chartBox.hidden = !showAllCountries;
+    chartBox.replaceChildren(...(showAllCountries ? [dotPlot(all, minGroup)] : []));
+    toggle.setAttribute("aria-expanded", String(showAllCountries));
+    toggle.textContent = showAllCountries
+      ? "Hide the full chart"
+      : `Show all ${sayDo.countries.length} countries`;
   };
+  toggle.addEventListener("click", () => { showAllCountries = !showAllCountries; draw(); });
+  draw();
 
   return [
     h("h1", {}, "Depends on who you ask"),
-    verdictLine("man"),
-    verdictLine("woman"),
+    h("div", { class: "verdict-cards" },
+      verdictCard("man", counts.man, minGroup),
+      verdictCard("woman", counts.woman, minGroup)),
     gapLabel(),
     h("h2", {}, "Supporters in a shared household, by country"),
     chartLegend(minGroup),
-    h("div", { class: "chart-scroll" }, dotPlot(order, minGroup)),
-    india && h("p", { class: "hint" },
-      `India’s women’s estimate rests on ${india.woman.n} respondents ` +
-      `(95% CI ${ciText(india.woman)}%).`),
-    h("h2", { id: "table-title" }, "The same numbers as a table"),
-    dataTable(order, minGroup),
+    h("div", { class: "field" }, h("label", { for: "country-pick" }, "Pick a country"), select),
+    result,
+    toggle,
+    chartBox,
+    h("details", { class: "table-details" },
+      h("summary", { id: "table-title" }, "The same numbers as a table"),
+      dataTable(all, minGroup)),
     pageNav("#/countries"),
   ];
 }
@@ -262,7 +331,6 @@ function legendMark(kind) {
     man: [whisker(), svg("circle", { class: "dot-man", cx: 14, cy: 8, r: 4.5 })],
     small: [svg("g", { class: "is-small" },
       whisker(), svg("circle", { class: "dot-woman", cx: 14, cy: 8, r: 4.5 }))],
-    hl: [svg("rect", { class: "hl", x: 0, y: 0, width: 28, height: 16, rx: 3 })],
   }[kind];
   return svg("svg", { class: "legend-mark", width: 28, height: 16, viewBox: "0 0 28 16",
     "aria-hidden": "true" }, ...parts);
@@ -273,8 +341,7 @@ function chartLegend(minGroup) {
   return h("ul", { class: "chart-legend" },
     item("woman", "Women, with 95% CI"),
     item("man", "Men, with 95% CI"),
-    item("small", `Grey, dashed: under ${minGroup} respondents`),
-    item("hl", "Highlighted country"));
+    item("small", `Grey, dashed: under ${minGroup} respondents`));
 }
 
 // Plain SVG dot plot (no library: the CSP allows own-origin scripts only).
@@ -312,14 +379,11 @@ function dotPlot(order, minGroup) {
   };
 
   const rowEls = rows.map(({ c, top, small }) => {
-    const hl = HIGHLIGHT.includes(c.code);
     const note = smallNote(c, minGroup);
-    const hgt = small ? SMALL_ROW : ROW;
     const [menY, womenY] = small ? [top + 13, top + 25] : [top + 10, top + 20];
-    const nameClass = ["name", hl && "is-hl", note && "is-small"].filter(Boolean).join(" ");
+    const nameClass = ["name", note && "is-small"].filter(Boolean).join(" ");
     return svg("g", {},
-      ...(hl ? [svg("rect", { class: "hl", x: 0, y: top + 1, width: W, height: hgt - 2, rx: 4 })] : []),
-      svg("text", { class: nameClass, x: hl ? 6 : 0, y: small ? top + 17 : top + 20 }, c.name),
+      svg("text", { class: nameClass, x: 0, y: small ? top + 17 : top + 20 }, c.name),
       ...(note ? [svg("text", { class: "micro", x: 0, y: top + 34 }, note.toUpperCase())] : []),
       mark(c, "man", menY),
       mark(c, "woman", womenY));
@@ -343,7 +407,7 @@ function dotPlot(order, minGroup) {
 
 function dataTable(order, minGroup) {
   const body = (countries) => countries.map((c) =>
-    h("tbody", { class: HIGHLIGHT.includes(c.code) ? "is-hl" : null },
+    h("tbody", {},
       ["man", "woman"].map((sex, i) => {
         const g = c[sex];
         return h("tr", { class: g.small_group ? "is-small" : null },
@@ -401,17 +465,19 @@ function methodText(item) {
 }
 
 function renderMethods() {
-  const section = (s) => {
-    if (!s.title) return s.items.map((item) => h("p", {}, methodText(item)));
+  // Three cards, each with a real h2: in a row from 900px, stacked below.
+  const card = (s) => {
     const List = s.id === "corrections" ? "ol" : "ul";
-    return h("section", { class: "methods-section", "aria-labelledby": `m-${s.id}` },
-      h("h2", { id: `m-${s.id}` }, s.title),
-      h(List, { class: "method-list" }, s.items.map((item) => h("li", {}, methodText(item)))));
+    const body = s.id === "basics"
+      ? s.items.map((item) => h("p", {}, methodText(item)))
+      : h(List, { class: "method-list" }, s.items.map((item) => h("li", {}, methodText(item))));
+    return h("section", { class: "card methods-card", "aria-labelledby": `m-${s.id}` },
+      h("h2", { id: `m-${s.id}` }, s.title), body);
   };
 
   return [
     h("h1", {}, "Methods and limits"),
-    ...SECTIONS.flatMap(section),
+    h("div", { class: "methods-grid" }, SECTIONS.map(card)),
     h("p", { class: "methods-more" }, "Full methods: ", repoLink(FULL_METHODS), " on GitHub."),
     pageNav("#/methods"),
   ];
