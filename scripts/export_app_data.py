@@ -1,12 +1,17 @@
-"""Export per-country, per-task figures for the household tool in app/.
+"""Export aggregate figures for the app in app/.
 
-Usage (after scripts/say_do_gap.py has made results/perception_gap.json):
+Usage (after scripts/say_do_gap.py has made results/perception_gap.json and
+results/say_do_by_country.json):
     python scripts/export_app_data.py
 
-Reads only results/perception_gap.json (aggregate results). Never reads data/.
+Reads only those two results files (aggregate results). Never reads data/.
 
-Writes:
-    app/data/country_tasks.json   aggregate only (safe to commit)
+Writes (aggregate only, safe to commit):
+    app/data/country_tasks.json   for the household tool
+    app/data/say_do.json          for the country view (#/countries)
+
+country_tasks.json
+------------------
 
 For each country and each of the 6 ISSP tasks: the weighted % of partnered men
 and of partnered women saying the woman always or usually does it (third-person
@@ -17,6 +22,16 @@ their n is kept so the app can say why.
 Also writes a "summary" block: for sick care, the unweighted mean over countries
 of the men's and women's percentages (the README's "54% against 38%"), so the
 app loads these figures instead of hard-coding them.
+
+say_do.json
+-----------
+results/say_do_by_country.json regrouped by country. Nothing is recomputed:
+every share, CI bound, n, n_eff, small_group flag, clear_majority flag and rank
+is copied as it is. Two things are added, both read off the copied values:
+  - verdict per group, by the rule in harvest_hunt.sensitivity: clear_majority
+    (whole CI above 50%, taken from the clear_majority flag), clear_minority
+    (ci_high below 0.5), unclear (otherwise), null for small groups;
+  - counts per sex of those verdicts (the page's headline numbers).
 """
 
 import json
@@ -25,6 +40,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results" / "perception_gap.json"
 OUT = ROOT / "app" / "data" / "country_tasks.json"
+SAY_DO_RESULTS = ROOT / "results" / "say_do_by_country.json"
+SAY_DO_OUT = ROOT / "app" / "data" / "say_do.json"
 
 # Same order as definitions.md (v39-v44).
 TASK_ORDER = ["laundry", "plan_activities", "care_sick", "groceries", "cleaning", "meals"]
@@ -110,6 +127,77 @@ def build_country_tasks(results: dict) -> dict:
     }
 
 
+SEXES = ["man", "woman"]
+# Fields copied unchanged from each row of say_do_by_country.json.
+SAY_DO_FIELDS = ["share", "ci_low", "ci_high", "n", "n_eff", "small_group",
+                 "clear_majority", "rank"]
+VERDICTS = ["clear_majority", "clear_minority", "unclear"]
+
+
+def verdict(row: dict) -> str | None:
+    """Same rule as harvest_hunt.sensitivity; null for small groups (unranked)."""
+    if row["small_group"]:
+        return None
+    if row["clear_majority"]:
+        return "clear_majority"
+    if row["ci_high"] < 0.5:
+        return "clear_minority"
+    return "unclear"
+
+
+def build_say_do(results: dict) -> dict:
+    """Regroup say_do_by_country.json by country for the country view."""
+    countries: dict[str, dict] = {}
+    for r in results["rows"]:
+        code, sex = r["country"], r["sex"]
+        if code not in COUNTRY_NAMES:
+            raise KeyError(f"No display name for country code {code!r}")
+        if sex not in SEXES:
+            raise KeyError(f"Unknown sex {sex!r}")
+        entry = countries.setdefault(code, {"code": code, "name": COUNTRY_NAMES[code]})
+        if sex in entry:
+            raise ValueError(f"Duplicate row for {code} {sex}")
+        group = {f: r[f] for f in SAY_DO_FIELDS}
+        if group["small_group"] and group["rank"] is not None:
+            raise ValueError(f"{code} {sex} is a small group but has a rank")
+        if not group["small_group"] and group["rank"] is None:
+            raise ValueError(f"{code} {sex} is not a small group but has no rank")
+        group["verdict"] = verdict(group)
+        entry[sex] = group
+    for code, entry in countries.items():
+        missing = [s for s in SEXES if s not in entry]
+        if missing:
+            raise ValueError(f"{code} is missing {missing}")
+
+    counts = {}
+    for sex in SEXES:
+        groups = [c[sex] for c in countries.values()]
+        c = {v: sum(g["verdict"] == v for g in groups) for v in VERDICTS}
+        c["ranked"] = sum(c.values())
+        c["small_group"] = sum(g["small_group"] for g in groups)
+        counts[sex] = c
+
+    return {
+        "description": results["description"],
+        "note": ("Men and women come from different households: a gap in reports, "
+                 "not proof that partners disagree."),
+        "verdicts": ("clear_majority: whole 95% CI above 50%. clear_minority: whole "
+                     "CI below 50%. unclear: the CI includes 50%. Small groups "
+                     f"(fewer than {results['min_group']} respondents) have no "
+                     "verdict and no rank."),
+        "source": results["data"],
+        "computed": results["computed"],
+        "min_group": results["min_group"],
+        "counts": counts,
+        "countries": [countries[k] for k in sorted(countries, key=lambda k: COUNTRY_NAMES[k])],
+    }
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     results = json.loads(RESULTS.read_text(encoding="utf-8"))
     out = build_country_tasks(results)
@@ -118,6 +206,12 @@ def main() -> None:
     nulls = sum(t["men_pct"] is None for c in out["countries"].values() for t in c["tasks"].values())
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(out['countries'])} countries x "
           f"{len(out['tasks'])} tasks, {nulls} suppressed (n < {out['min_group']}).")
+
+    say_do = build_say_do(json.loads(SAY_DO_RESULTS.read_text(encoding="utf-8")))
+    write_json(SAY_DO_OUT, say_do)
+    small = sum(say_do["counts"][s]["small_group"] for s in SEXES)
+    print(f"Wrote {SAY_DO_OUT.relative_to(ROOT)}: {len(say_do['countries'])} countries x "
+          f"{len(SEXES)} sexes, {small} small groups (n < {say_do['min_group']}).")
 
 
 if __name__ == "__main__":

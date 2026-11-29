@@ -8,10 +8,13 @@ import { compare, describePosition, toPosition, womanDoesIt } from "./logic.js";
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { routeOf } from "./routes.js";
+import { HIGHLIGHT, SEX_LABEL, ciText, groupText, orderCountries, pct, smallNote }
+  from "./countries.js";
 
 const app = document.getElementById("app");
 
 let countryData = null; // loaded once at start, whatever the user picks later
+let sayDo = null; // app/data/say_do.json, for the country view
 
 let state = freshState();
 
@@ -47,7 +50,8 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
-// SVG elements need their own namespace; used for decoration only.
+// SVG elements need their own namespace. Used for decoration and for the
+// country chart (whose numbers are also in a table under it).
 function svg(tag, attrs = {}, ...children) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
@@ -181,23 +185,188 @@ function renderFinding(s) {
       "Looking after sick family, average across countries. Men and women here are different households."));
 }
 
-// --- Placeholder pages (built in Sessions 5b and 5c) ------------------------
+// --- Country view, and Methods (a placeholder until Session 5c) --------------
 function pageNav(current) {
   const links = [["#/", "The household tool"], ["#/countries", "Country view"], ["#/methods", "Methods and limits"]];
   return h("nav", { class: "page-nav", "aria-label": "Pages" },
     links.filter(([href]) => href !== current).map(([href, label]) => h("a", { href }, label)));
 }
 
+function gapLabel() {
+  return h("p", { class: "page-label" },
+    "A gap in reports, not proof that partners disagree. " +
+    "The men and women in this survey are different households.");
+}
+
+// Every number on this page comes from say_do.json; countries.js only orders
+// and rounds it. If the file fails to load, no figures are shown.
 function renderCountries() {
+  if (!sayDo) {
+    return [
+      h("h1", {}, "Depends on who you ask"),
+      gapLabel(),
+      h("p", { class: "error", role: "alert" },
+        "The country figures could not be loaded. Try reloading the page."),
+      pageNav("#/countries"),
+    ];
+  }
+  const { counts, min_group: minGroup } = sayDo;
+  const order = orderCountries([...sayDo.countries]);
+  const india = sayDo.countries.find((c) => c.code === "IN");
+  const verdictLine = (sex) => {
+    const c = counts[sex];
+    return h("p", {}, h("strong", {}, `${SEX_LABEL[sex]}: `),
+      `a clear majority report a shared household in ${c.clear_majority} of ${c.ranked} ` +
+      `countries, a clear minority in ${c.clear_minority}, and it is unclear in ${c.unclear}.`);
+  };
+
   return [
     h("h1", {}, "Depends on who you ask"),
-    h("p", { class: "page-label" },
-      "A gap in reports, not proof that partners disagree. " +
-      "The men and women in this survey are different households."),
-    h("p", {}, "This page is being built. It will show, for each country, how partnered men " +
-      "and women describe who does the housework, with confidence intervals and a data table."),
+    gapLabel(),
+    h("p", {},
+      "Among partnered people who disagree that “a man’s job is to earn money; a woman’s " +
+      "job is to look after the home and family”: the share whose own household is shared, " +
+      "meaning at least half of the couple’s tasks are done about equally or mostly by the man."),
+    verdictLine("man"),
+    verdictLine("woman"),
+    h("p", { class: "hint" },
+      "Clear means the whole 95% confidence interval is above (or below) 50%. " +
+      `Groups with fewer than ${minGroup} respondents are shown in grey, labelled, ` +
+      "and left out of these counts."),
+    h("h2", {}, "Shared households, by country"),
+    chartLegend(minGroup),
+    h("div", { class: "chart-scroll" }, dotPlot(order, minGroup)),
+    h("p", { class: "hint" },
+      "Sorted by men’s share, highest first. India, Germany and the Netherlands are " +
+      "highlighted. Hover over a mark for its numbers, or use the table below."),
+    india && h("p", { class: "hint" },
+      `India’s women’s estimate rests on ${india.woman.n} respondents ` +
+      `(95% CI ${ciText(india.woman)}%).`),
+    gapLabel(),
+    h("h2", { id: "table-title" }, "The same numbers as a table"),
+    dataTable(order, minGroup),
+    h("p", { class: "hint" },
+      `Source: ${sayDo.source}. Weighted shares; 95% Wilson intervals on the effective ` +
+      "sample size, assuming simple random sampling within each country. n is the number " +
+      "of respondents, unweighted."),
     pageNav("#/countries"),
   ];
+}
+
+// Women: filled dot. Men: hollow ring. Same ink, so shape tells them apart
+// (UI brief section 3), as on the landing track.
+function legendMark(kind) {
+  const whisker = () => svg("line", { class: "whisker", x1: 3, x2: 25, y1: 8, y2: 8 });
+  const parts = {
+    woman: [whisker(), svg("circle", { class: "dot-woman", cx: 14, cy: 8, r: 4.5 })],
+    man: [whisker(), svg("circle", { class: "dot-man", cx: 14, cy: 8, r: 4.5 })],
+    small: [svg("g", { class: "is-small" },
+      whisker(), svg("circle", { class: "dot-woman", cx: 14, cy: 8, r: 4.5 }))],
+    hl: [svg("rect", { class: "hl", x: 0, y: 0, width: 28, height: 16, rx: 3 })],
+  }[kind];
+  return svg("svg", { class: "legend-mark", width: 28, height: 16, viewBox: "0 0 28 16",
+    "aria-hidden": "true" }, ...parts);
+}
+
+function chartLegend(minGroup) {
+  const item = (kind, text) => h("li", {}, legendMark(kind), text);
+  return h("ul", { class: "chart-legend" },
+    item("woman", "Women, with 95% CI"),
+    item("man", "Men, with 95% CI"),
+    item("small", `Grey, dashed: under ${minGroup} respondents`),
+    item("hl", "Highlighted country"));
+}
+
+// Plain SVG dot plot (no library: the CSP allows own-origin scripts only).
+// Drawn 358 units wide so 14px text stays 14px on a 390px phone; it scales up
+// on wider screens and scrolls sideways below 358px.
+function dotPlot(order, minGroup) {
+  const W = 358, X0 = 120, X1 = 336, TOP = 30, ROW = 30, SMALL_ROW = 42, SECTION = 34;
+  const x = (share) => X0 + share * (X1 - X0);
+  const rows = [];
+  let y = TOP;
+  for (const c of order.ranked) { rows.push({ c, top: y, small: false }); y += ROW; }
+  const sectionY = order.small.length ? y : null;
+  if (sectionY !== null) {
+    y += SECTION;
+    for (const c of order.small) { rows.push({ c, top: y, small: true }); y += SMALL_ROW; }
+  }
+  const plotBottom = y + 4;
+  const H = plotBottom + 26;
+
+  const axis = [0, 0.25, 0.5, 0.75, 1].flatMap((t) => [
+    svg("line", { class: t === 0.5 ? "mid" : "grid", x1: x(t), x2: x(t), y1: TOP - 8, y2: plotBottom }),
+    svg("text", { class: "tick", x: x(t), y: 16, "text-anchor": "middle" }, `${t * 100}%`),
+    svg("text", { class: "tick", x: x(t), y: H - 6, "text-anchor": "middle" }, `${t * 100}%`),
+  ]);
+
+  // One group: CI whisker plus point. The invisible rect is a bigger hover target.
+  const mark = (c, sex, cy) => {
+    const g = c[sex];
+    return svg("g", { class: g.small_group ? "mark is-small" : "mark" },
+      svg("title", {}, groupText(c, sex, minGroup)),
+      svg("rect", { class: "hit", x: x(g.ci_low) - 6, y: cy - 6,
+        width: x(g.ci_high) - x(g.ci_low) + 12, height: 12 }),
+      svg("line", { class: "whisker", x1: x(g.ci_low), x2: x(g.ci_high), y1: cy, y2: cy }),
+      svg("circle", { class: `dot-${sex}`, cx: x(g.share), cy, r: 4.5 }));
+  };
+
+  const rowEls = rows.map(({ c, top, small }) => {
+    const hl = HIGHLIGHT.includes(c.code);
+    const note = smallNote(c, minGroup);
+    const hgt = small ? SMALL_ROW : ROW;
+    const [menY, womenY] = small ? [top + 13, top + 25] : [top + 10, top + 20];
+    const nameClass = ["name", hl && "is-hl", note && "is-small"].filter(Boolean).join(" ");
+    return svg("g", {},
+      ...(hl ? [svg("rect", { class: "hl", x: 0, y: top + 1, width: W, height: hgt - 2, rx: 4 })] : []),
+      svg("text", { class: nameClass, x: hl ? 6 : 0, y: small ? top + 17 : top + 20 }, c.name),
+      ...(note ? [svg("text", { class: "micro", x: 0, y: top + 34 }, note.toUpperCase())] : []),
+      mark(c, "man", menY),
+      mark(c, "woman", womenY));
+  });
+
+  const section = sectionY === null ? [] : [
+    svg("line", { class: "section-rule", x1: 0, x2: W, y1: sectionY + 8, y2: sectionY + 8 }),
+    svg("text", { class: "micro", x: 0, y: sectionY + 26 }, `MEN UNDER ${minGroup}: NOT RANKED`),
+  ];
+
+  const n = order.ranked.length + order.small.length;
+  return svg("svg", { class: "dotplot", viewBox: `0 0 ${W} ${H}`, width: W, height: H,
+    role: "img", "aria-labelledby": "dotplot-title dotplot-desc" },
+  svg("title", { id: "dotplot-title" }, "Shared households by country, men and women"),
+  svg("desc", { id: "dotplot-desc" },
+    `Dot plot. For each of ${n} countries, the share of men and of women whose household ` +
+    "is shared, with 95% confidence intervals, sorted by men’s share. The table below " +
+    "gives every number."),
+  ...axis, ...section, ...rowEls);
+}
+
+function dataTable(order, minGroup) {
+  const body = (countries) => countries.map((c) =>
+    h("tbody", { class: HIGHLIGHT.includes(c.code) ? "is-hl" : null },
+      ["man", "woman"].map((sex, i) => {
+        const g = c[sex];
+        return h("tr", { class: g.small_group ? "is-small" : null },
+          i === 0 ? h("th", { scope: "rowgroup", rowspan: "2" }, c.name) : null,
+          h("td", {}, SEX_LABEL[sex]),
+          h("td", { class: "num" }, `${pct(g.share)}%`),
+          h("td", { class: "num" }, ciText(g)),
+          h("td", { class: "num" }, g.small_group ? `${g.n} ` : String(g.n),
+            g.small_group ? h("span", { class: "under" }, `under ${minGroup}`) : null));
+      })));
+  return h("div", { class: "table-scroll" },
+    h("table", { class: "data-table", "aria-labelledby": "table-title" },
+      h("thead", {}, h("tr", {},
+        h("th", { scope: "col" }, "Country"),
+        h("th", { scope: "col" }, "Group"),
+        h("th", { scope: "col", class: "num" }, "Shared"),
+        h("th", { scope: "col", class: "num" }, "95% CI"),
+        h("th", { scope: "col", class: "num" }, "n"))),
+      body(order.ranked),
+      order.small.length ? h("tbody", {}, h("tr", {},
+        h("th", { scope: "colgroup", colspan: "5", class: "table-section" },
+          `Men’s group under ${minGroup} respondents: not ranked`))) : null,
+      body(order.small)));
 }
 
 function renderMethods() {
@@ -701,14 +870,21 @@ function updatePlanResult() {
 // --- Start -----------------------------------------------------------------
 // The country file is fetched once, from this app's own folder, before any
 // choice is made, so the request reveals nothing about what you pick.
-async function start() {
+async function loadJson(path) {
   try {
-    const res = await fetch("data/country_tasks.json");
+    const res = await fetch(path);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    countryData = await res.json();
+    return await res.json();
   } catch {
-    countryData = null; // the tool still works, just without country figures
+    return null; // the tool still works, just without these figures
   }
+}
+
+async function start() {
+  [countryData, sayDo] = await Promise.all([
+    loadJson("data/country_tasks.json"),
+    loadJson("data/say_do.json"),
+  ]);
   render();
 }
 

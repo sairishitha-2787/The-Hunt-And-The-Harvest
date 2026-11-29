@@ -504,6 +504,55 @@ button.pill {
 .page-nav a { display: inline-block; padding: 12px 0; }
 .page-label { color: var(--muted); font-size: 0.9375rem; }
 
+/* --- Country view (#/countries) --------------------------------------------
+   Women: filled dot, men: hollow ring, same ink (shape, not hue). Small groups:
+   muted ink, dashed whisker, and a text label. Highlight: tinted band + bold. */
+.chart-legend {
+  list-style: none; margin: 0 0 12px; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 4px 20px;
+  font-size: 0.875rem; color: var(--muted);
+}
+.chart-legend li { display: flex; align-items: center; gap: 8px; }
+.legend-mark { flex: none; }
+
+.chart-scroll, .table-scroll { overflow-x: auto; margin: 0 0 16px; }
+.dotplot { display: block; width: 100%; min-width: 358px; height: auto; font-family: var(--font-body); }
+.dotplot text { fill: var(--text); font-size: 14px; }
+.dotplot .tick { fill: var(--muted); }
+.dotplot .micro { fill: var(--muted); font-size: 12px; letter-spacing: 0.06em; }
+.dotplot .name.is-hl { font-weight: 600; }
+.dotplot .name.is-small { fill: var(--muted); }
+.dotplot .grid { stroke: var(--line); stroke-opacity: 0.35; stroke-width: 1; }
+.dotplot .mid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.dotplot .section-rule { stroke: var(--line); stroke-width: 1; }
+.dotplot .hit { fill: transparent; }
+.dotplot .mark:hover .whisker { stroke: var(--text); }
+.hl { fill: var(--accent); fill-opacity: 0.16; }
+.whisker { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+.dot-woman { fill: var(--text); }
+.dot-man { fill: var(--bg); stroke: var(--text); stroke-width: 2; }
+.is-small .whisker { stroke: var(--muted); stroke-dasharray: 2 3; stroke-linecap: butt; }
+.is-small .dot-woman { fill: var(--muted); }
+.is-small .dot-man { stroke: var(--muted); }
+
+.data-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.9375rem; font-variant-numeric: tabular-nums;
+}
+.data-table th, .data-table td {
+  padding: 6px 8px 6px 0; text-align: left; vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+}
+.data-table thead th { color: var(--muted); font-weight: 600; border-bottom-color: var(--line); }
+.data-table tbody th { font-weight: 400; }
+.data-table .num { text-align: right; white-space: nowrap; }
+.data-table th:last-child, .data-table td:last-child { padding-right: 0; white-space: normal; }
+.data-table tbody.is-hl { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.data-table tbody.is-hl th { font-weight: 600; padding-left: 6px; }
+.data-table tr.is-small td { color: var(--muted); }
+.data-table .under { display: block; white-space: nowrap; }
+.data-table .table-section { color: var(--muted); font-weight: 600; padding-top: 16px; }
+
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
 }
