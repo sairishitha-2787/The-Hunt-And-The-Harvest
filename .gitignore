@@ -12,3 +12,6 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 .env
+
+# Planning notes for Claude sessions (kept local).
+claude/
