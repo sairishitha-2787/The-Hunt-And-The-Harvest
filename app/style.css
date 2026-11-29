@@ -499,7 +499,7 @@ button.pill {
   button.pill { padding: 0 44px; }
 }
 
-/* --- Placeholder pages (#/countries, #/methods) ------------------------- */
+/* --- Shared page parts (#/countries, #/methods) ------------------------ */
 .page-nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; }
 .page-nav a { display: inline-block; padding: 12px 0; }
 .page-label { color: var(--muted); font-size: 0.9375rem; }
@@ -552,6 +552,14 @@ button.pill {
 .data-table tr.is-small td { color: var(--muted); }
 .data-table .under { display: block; white-space: nowrap; }
 .data-table .table-section { color: var(--muted); font-weight: 600; padding-top: 16px; }
+
+/* --- Methods and limits (#/methods) --------------------------------------- */
+.methods-section { margin-top: 28px; }
+.method-list { margin: 0; padding-left: 1.25em; }
+.method-list li { margin: 0 0 8px; }
+.source { color: var(--muted); font-size: 0.875rem; }
+.methods-more { margin-top: 28px; }
+.verdict { margin: 0 0 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }

@@ -10,6 +10,7 @@ import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { routeOf } from "./routes.js";
 import { HIGHLIGHT, SEX_LABEL, ciText, groupText, orderCountries, pct, smallNote }
   from "./countries.js";
+import { COMMIT_URL, FULL_METHODS, REPO, SAMPLE_FLOW, SECTIONS } from "./methods.js";
 
 const app = document.getElementById("app");
 
@@ -185,7 +186,7 @@ function renderFinding(s) {
       "Looking after sick family, average across countries. Men and women here are different households."));
 }
 
-// --- Country view, and Methods (a placeholder until Session 5c) --------------
+// --- Country view ------------------------------------------------------------
 function pageNav(current) {
   const links = [["#/", "The household tool"], ["#/countries", "Country view"], ["#/methods", "Methods and limits"]];
   return h("nav", { class: "page-nav", "aria-label": "Pages" },
@@ -213,42 +214,27 @@ function renderCountries() {
   const { counts, min_group: minGroup } = sayDo;
   const order = orderCountries([...sayDo.countries]);
   const india = sayDo.countries.find((c) => c.code === "IN");
+  // Two-line intro: one line per sex, counts from the JSON.
   const verdictLine = (sex) => {
     const c = counts[sex];
-    return h("p", {}, h("strong", {}, `${SEX_LABEL[sex]}: `),
-      `a clear majority report a shared household in ${c.clear_majority} of ${c.ranked} ` +
-      `countries, a clear minority in ${c.clear_minority}, and it is unclear in ${c.unclear}.`);
+    return h("p", { class: "verdict" }, h("strong", {}, `${SEX_LABEL[sex]}: `),
+      `clear majority share in ${c.clear_majority} of ${c.ranked} countries, ` +
+      `clear minority in ${c.clear_minority}, unclear in ${c.unclear}.`);
   };
 
   return [
     h("h1", {}, "Depends on who you ask"),
-    gapLabel(),
-    h("p", {},
-      "Among partnered people who disagree that “a man’s job is to earn money; a woman’s " +
-      "job is to look after the home and family”: the share whose own household is shared, " +
-      "meaning at least half of the couple’s tasks are done about equally or mostly by the man."),
     verdictLine("man"),
     verdictLine("woman"),
-    h("p", { class: "hint" },
-      "Clear means the whole 95% confidence interval is above (or below) 50%. " +
-      `Groups with fewer than ${minGroup} respondents are shown in grey, labelled, ` +
-      "and left out of these counts."),
-    h("h2", {}, "Shared households, by country"),
+    gapLabel(),
+    h("h2", {}, "Supporters in a shared household, by country"),
     chartLegend(minGroup),
     h("div", { class: "chart-scroll" }, dotPlot(order, minGroup)),
-    h("p", { class: "hint" },
-      "Sorted by men’s share, highest first. India, Germany and the Netherlands are " +
-      "highlighted. Hover over a mark for its numbers, or use the table below."),
     india && h("p", { class: "hint" },
       `India’s women’s estimate rests on ${india.woman.n} respondents ` +
       `(95% CI ${ciText(india.woman)}%).`),
-    gapLabel(),
     h("h2", { id: "table-title" }, "The same numbers as a table"),
     dataTable(order, minGroup),
-    h("p", { class: "hint" },
-      `Source: ${sayDo.source}. Weighted shares; 95% Wilson intervals on the effective ` +
-      "sample size, assuming simple random sampling within each country. n is the number " +
-      "of respondents, unweighted."),
     pageNav("#/countries"),
   ];
 }
@@ -369,11 +355,50 @@ function dataTable(order, minGroup) {
       body(order.small)));
 }
 
+// --- Methods and limits (#/methods) ------------------------------------------
+// A one-screen summary; the full methods are in definitions.md, linked at the
+// end. The text lives in methods.js, and methods.test.js checks every number in
+// it against the repo file each item cites. Links open in a new tab so the
+// household tool's in-memory answers survive a look at the repo.
+function repoLink(path, text = path) {
+  return h("a", { href: REPO + path, target: "_blank", rel: "noopener noreferrer" }, text);
+}
+
+// A repo file (optionally with its section) or a commit.
+function sourceLink({ path, where, commit }) {
+  if (commit) {
+    return h("a", { href: COMMIT_URL + commit, target: "_blank", rel: "noopener noreferrer" },
+      `commit ${commit}`);
+  }
+  return repoLink(path, where ? `${path}, ${where}` : path);
+}
+
+function methodText(item) {
+  const flow = item.flow
+    ? `${SAMPLE_FLOW[0].n.toLocaleString("en-GB")} respondents → ` +
+      `${SAMPLE_FLOW.at(-1).n.toLocaleString("en-GB")} `
+    : "";
+  return [
+    item.lead && h("strong", {}, item.lead), item.lead && " ",
+    flow + item.text, " ",
+    h("span", { class: "source" }, "(",
+      item.sources.flatMap((x, i) => (i ? ["; ", sourceLink(x)] : [sourceLink(x)])), ")"),
+  ];
+}
+
 function renderMethods() {
+  const section = (s) => {
+    if (!s.title) return s.items.map((item) => h("p", {}, methodText(item)));
+    const List = s.id === "corrections" ? "ol" : "ul";
+    return h("section", { class: "methods-section", "aria-labelledby": `m-${s.id}` },
+      h("h2", { id: `m-${s.id}` }, s.title),
+      h(List, { class: "method-list" }, s.items.map((item) => h("li", {}, methodText(item)))));
+  };
+
   return [
     h("h1", {}, "Methods and limits"),
-    h("p", {}, "This page is being built. It will cover the data, the definitions fixed " +
-      "before any result, the weights, the caveats, the sensitivity checks, and what I got wrong."),
+    ...SECTIONS.flatMap(section),
+    h("p", { class: "methods-more" }, "Full methods: ", repoLink(FULL_METHODS), " on GitHub."),
     pageNav("#/methods"),
   ];
 }
