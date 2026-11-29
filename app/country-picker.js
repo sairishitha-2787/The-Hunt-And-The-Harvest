@@ -114,6 +114,7 @@ export function createCountryPicker({ id, label, name, countries, placeholder, v
     id: `${id}-list`, class: "drum-list", role: "listbox", tabindex: "0",
     "aria-labelledby": labelId,
   });
+  const drum = el("div", { class: "drum" }, list);
   const rows = items.map((c, i) => {
     const flag = c.code
       ? el("img", { src: `flags/${c.code.toLowerCase()}.svg`, alt: "", width: "24", height: "18",
@@ -154,17 +155,28 @@ export function createCountryPicker({ id, label, name, countries, placeholder, v
     list.addEventListener(type, () => { targetTop = null; }, { passive: true });
   }
 
+  // Nothing chosen (the placeholder, row 0): the placeholder sits at the top
+  // of the visible rows, with no blank band above it. Once a country is
+  // chosen the drum centres the selection. Row i is selected at scrollTop
+  // i * ROW_PX in both layouts, so only the padding and the band move.
   function mark(i) {
+    drum.classList.toggle("is-empty", i === 0);
     rows.forEach((row, j) => row.setAttribute("aria-selected", String(j === i)));
     list.setAttribute("aria-activedescendant", rows[i].id);
   }
 
   function choose(i, scroll) {
     const changed = i !== index;
+    const toEmpty = i === 0 && !drum.classList.contains("is-empty");
     index = i;
     mark(i);
     select.selectedIndex = i;
-    if (scroll) scrollTo(i, true);
+    if (toEmpty) {
+      // Dropping the top padding makes the browser re-snap in the same frame,
+      // which would cancel a smooth scroll: lay out now and jump to the top.
+      void list.offsetHeight;
+      scrollTo(0, false);
+    } else if (scroll) scrollTo(i, true);
     if (changed) onChange?.(items[i].code);
   }
 
@@ -207,7 +219,6 @@ export function createCountryPicker({ id, label, name, countries, placeholder, v
 
   select.addEventListener("change", () => choose(select.selectedIndex, true));
 
-  const drum = el("div", { class: "drum" }, list);
   const element = el("div", { class: "country-picker" },
     el("p", { id: labelId, class: "picker-label" }, label),
     drum,

@@ -675,6 +675,10 @@ button.chart-toggle { width: auto; margin: 0 0 16px; padding: 10px 16px; }
   backface-visibility: hidden;
 }
 .drum-row[aria-selected="true"] { color: var(--text); font-weight: 600; }
+/* Nothing chosen: placeholder at the top, no blank band above it. */
+.drum.is-empty .drum-list { padding-top: 0; }
+.drum.is-empty::before { top: 0; }
+.drum.is-empty .drum-row { scroll-snap-align: start; }
 .drum-flag { flex: none; width: 24px; height: 18px; border-radius: 2px; }
 .drum-flag-none { display: inline-block; border: 1px dashed var(--line); }
 .drum-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
