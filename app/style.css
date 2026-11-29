@@ -592,11 +592,22 @@ button.pill {
 .methods-more { margin-top: 24px; }
 @media (min-width: 900px) {
   .wrap.wrap-wide { max-width: 1120px; padding-left: 32px; padding-right: 32px; }
-  .methods-grid { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  /* Equal-height cards in the row (stretch is also the grid default). */
+  .methods-grid { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
 }
 
 /* --- Country view: verdict cards, chart toggle, table in <details> ------- */
-.verdict-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
+.verdict-cards { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
+  gap: 12px; margin: 8px 0 12px; }
+/* Cards are flex columns so they fill the stretched row; the verdict card's
+   footnote sits at the bottom. A static, soft --glow halo on the card box
+   only: no animation, no text-shadow (text contrast is unchanged). The
+   reveal's gap-bar glow is separate and untouched. */
+.methods-card, .verdict-card {
+  display: flex; flex-direction: column;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--glow) 22%, transparent);
+}
+.verdict-card .verdict-foot { margin-top: auto; padding-top: 8px; }
 .verdict-card h2 { margin: 0 0 8px; font-size: 1.0625rem; }
 .verdict-card dl { margin: 0; }
 .verdict-card dl > div { display: flex; align-items: baseline; justify-content: space-between;
@@ -622,6 +633,57 @@ button.chart-toggle { width: auto; margin: 0 0 16px; padding: 10px 16px; }
 .table-details summary { cursor: pointer; padding: 10px 0; font-weight: 600; font-size: 1.0625rem; }
 .table-details[open] summary { margin-bottom: 8px; }
 
+/* --- Flag-drum country picker (country-picker.js) -------------------------
+   Five 44px rows visible; the centred row is the selection. Tilt comes from
+   --d (each row's distance from the centre, set by the script). No opacity
+   fade: dimmed text would drop below 4.5:1, so depth is the tilt alone. */
+.picker-label { font-weight: 600; margin: 0 0 6px; }
+.drum {
+  position: relative;
+  height: 220px;
+  perspective: 600px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.drum::before { /* the selection band */
+  content: "";
+  position: absolute; left: 8px; right: 8px; top: 88px; height: 44px;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
+.drum:has(.drum-list:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drum-list {
+  list-style: none; margin: 0; padding: 88px 0;
+  height: 100%; overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  transform-style: preserve-3d;
+  scrollbar-width: none;
+}
+.drum-list::-webkit-scrollbar { display: none; }
+.drum-list:focus-visible { outline: none; } /* ring is on .drum, outside the clip */
+.drum-row {
+  height: 44px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 16px;
+  scroll-snap-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transform: rotateX(calc(var(--d, 0) * -18deg));
+  backface-visibility: hidden;
+}
+.drum-row[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.drum-flag { flex: none; width: 24px; height: 18px; border-radius: 2px; }
+.drum-flag-none { display: inline-block; border: 1px dashed var(--line); }
+.drum-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-alt-label { display: block; margin: 12px 0 6px; font-size: 0.875rem; color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
+  /* Flat list: no tilt, no perspective; scrolling jumps (script). */
+  .drum { perspective: none; }
+  .drum-list { transform-style: flat; scroll-behavior: auto; }
+  .drum-row { transform: none; }
 }

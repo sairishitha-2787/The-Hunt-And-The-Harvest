@@ -10,6 +10,7 @@ import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { routeOf } from "./routes.js";
 import { SEX_LABEL, ciText, groupText, orderCountries, pct, pickList, resultText, smallNote }
   from "./countries.js";
+import { createCountryPicker } from "./country-picker.js";
 import { COMMIT_URL, FULL_METHODS, REPO, SAMPLE_FLOW, SECTIONS } from "./methods.js";
 
 const app = document.getElementById("app");
@@ -275,17 +276,19 @@ function renderCountries() {
   const all = orderCountries([...sayDo.countries]);
   const byCode = Object.fromEntries(sayDo.countries.map((c) => [c.code, c]));
 
-  // Picker: redraws only the result, so focus stays on the select.
+  // Flag drum (with its native <select>): redraws only the result, so focus
+  // stays in the picker. The choice lives in memory, never in the URL.
   const result = h("div", { class: "picked", "aria-live": "polite" });
   const showPicked = () => result.replaceChildren(
     pickedCountry && byCode[pickedCountry] ? pickedCard(byCode[pickedCountry], minGroup) : "");
-  const select = h("select", {
+  const picker = createCountryPicker({
     id: "country-pick",
-    onchange: (e) => { pickedCountry = e.target.value; showPicked(); },
-  },
-  h("option", { value: "", selected: !pickedCountry }, "Choose a country"),
-  pickList(sayDo.countries).map((c) =>
-    h("option", { value: c.code, selected: c.code === pickedCountry }, c.name)));
+    label: "Pick a country",
+    countries: pickList(sayDo.countries),
+    placeholder: "Choose a country",
+    value: pickedCountry,
+    onChange: (code) => { pickedCountry = code; showPicked(); },
+  });
   showPicked();
 
   // Full chart: closed by default; the toggle keeps focus.
@@ -311,7 +314,7 @@ function renderCountries() {
     gapLabel(),
     h("h2", {}, "Supporters in a shared household, by country"),
     chartLegend(minGroup),
-    h("div", { class: "field" }, h("label", { for: "country-pick" }, "Pick a country"), select),
+    h("div", { class: "field" }, picker.element),
     result,
     toggle,
     chartBox,
@@ -501,15 +504,21 @@ function renderIntro() {
       },
     });
 
-  const countrySelect = h(
-    "select",
-    { id: "country", name: "country", disabled: !countryData },
-    h("option", { value: "" }, countryData ? "No country" : "Country figures unavailable"),
-    countryData
-      ? Object.entries(countryData.countries).map(([code, c]) =>
-          h("option", { value: code, selected: code === state.country }, c.name))
-      : [],
-  );
+  // Flag drum when the figures loaded; otherwise a disabled select says so.
+  // The picker's <select> carries name="country", so the form reads it.
+  const countryField = countryData
+    ? createCountryPicker({
+        id: "country",
+        label: "Country to compare with (optional)",
+        name: "country",
+        countries: pickList(Object.entries(countryData.countries)
+          .map(([code, c]) => ({ code, name: c.name }))),
+        placeholder: "No country",
+        value: state.country,
+      }).element
+    : [h("label", { for: "country-select" }, "Country to compare with (optional)"),
+      h("select", { id: "country-select", name: "country", disabled: true },
+        h("option", { value: "" }, "Country figures unavailable"))];
 
   const womanOption = (value, label) =>
     h("label", { class: "choice" },
@@ -524,8 +533,7 @@ function renderIntro() {
       h("label", { for: "name-B" }, "Second partner's name"),
       nameInput("B")),
     h("div", { class: "field" },
-      h("label", { for: "country" }, "Country to compare with (optional)"),
-      countrySelect),
+      countryField),
     h("fieldset", { class: "field" },
       h("legend", {}, "Which of you is the woman? (optional, for the survey figures)"),
       womanOption("", "Prefer not to say / doesn't apply"),
