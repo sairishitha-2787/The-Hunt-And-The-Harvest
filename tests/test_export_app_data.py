@@ -46,3 +46,27 @@ def test_small_group_is_null_but_keeps_n():
 def test_missing_task_raises():
     with pytest.raises(ValueError):
         export.build_country_tasks(results([row("laundry")]))
+
+
+def test_summary_is_unweighted_mean_over_unsuppressed_countries():
+    rows = []
+    for code, men, women in [("AT", 0.30, 0.50), ("DE", 0.40, 0.60)]:
+        for t in export.TASK_ORDER:
+            r = row(t, country=code)
+            r["men_say_woman"], r["women_say_woman"] = men, women
+            rows.append(r)
+    for t in export.TASK_ORDER:                 # a suppressed country is left out
+        rows.append(row(t, country="FR", men_n=10))
+    s = export.build_country_tasks(results(rows))["summary"]
+    assert s["task"] == "care_sick"
+    assert s["n_countries"] == 2
+    assert s["men_pct_mean"] == 35.0 and s["women_pct_mean"] == 55.0
+
+
+def test_committed_app_data_matches_readme_figures():
+    """The app's JSON must give the README's 38% (men) and 54% (women), 32 countries."""
+    import json
+    data = json.loads(export.OUT.read_text(encoding="utf-8"))
+    s = data["summary"]
+    assert s["n_countries"] == 32
+    assert round(s["men_pct_mean"]) == 38 and round(s["women_pct_mean"]) == 54

@@ -13,6 +13,10 @@ and of partnered women saying the woman always or usually does it (third-person
 answers excluded), plus the unweighted n per group. Rows flagged small_group in
 Session 2 (fewer than MIN_GROUP respondents of one sex) get null percentages;
 their n is kept so the app can say why.
+
+Also writes a "summary" block: for sick care, the unweighted mean over countries
+of the men's and women's percentages (the README's "54% against 38%"), so the
+app loads these figures instead of hard-coding them.
 """
 
 import json
@@ -40,6 +44,29 @@ COUNTRY_NAMES = {
 def pct(share: float) -> float:
     """Share (0-1) -> percent with one decimal."""
     return round(share * 100, 1)
+
+
+SUMMARY_TASK = "care_sick"
+
+
+def build_summary(countries: dict, task: str = SUMMARY_TASK) -> dict:
+    """Unweighted mean over countries of men's and women's % for one task.
+
+    Countries whose figures are suppressed (null) are left out of both means.
+    """
+    rows = [c["tasks"][task] for c in countries.values()
+            if c["tasks"][task]["men_pct"] is not None]
+    if not rows:
+        raise ValueError(f"No unsuppressed countries for {task!r}")
+    men = sum(r["men_pct"] for r in rows) / len(rows)
+    women = sum(r["women_pct"] for r in rows) / len(rows)
+    return {
+        "task": task,
+        "n_countries": len(rows),
+        "men_pct_mean": round(men, 1),
+        "women_pct_mean": round(women, 1),
+        "note": "Unweighted mean over countries; each country counts once.",
+    }
 
 
 def build_country_tasks(results: dict) -> dict:
@@ -78,6 +105,7 @@ def build_country_tasks(results: dict) -> dict:
         "computed": results["computed"],
         "min_group": min_group,
         "tasks": TASK_ORDER,
+        "summary": build_summary(countries),
         "countries": dict(sorted(countries.items(), key=lambda kv: kv[1]["name"])),
     }
 

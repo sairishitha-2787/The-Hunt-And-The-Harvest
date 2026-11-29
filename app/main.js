@@ -1,11 +1,13 @@
-// UI for the household tool. All state lives in the `state` variable below:
-// nothing is stored in localStorage, cookies or the URL, and nothing is sent
-// anywhere. Refreshing the page clears everything.
+// UI for the site. All state lives in the `state` variable below: nothing is
+// stored in localStorage or cookies, and nothing is sent anywhere. The URL
+// holds only the page name (#/, #/countries, #/methods), never an answer or a
+// name. Refreshing the page clears everything.
 
 import { ANSWERS, QUESTIONS } from "./questions.js";
 import { compare, describePosition, toPosition, womanDoesIt } from "./logic.js";
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
+import { routeOf } from "./routes.js";
 
 const app = document.getElementById("app");
 
@@ -15,7 +17,7 @@ let state = freshState();
 
 function freshState() {
   return {
-    screen: "intro", // intro -> answer-A -> pass -> answer-B -> reveal <-> planner
+    screen: "landing", // landing -> intro -> answer-A -> pass -> answer-B -> reveal <-> planner
     nameA: "",
     nameB: "",
     country: "", // code from country_tasks.json, or "" for none
@@ -45,20 +47,43 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+// SVG elements need their own namespace; used for decoration only.
+function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  el.append(...children);
+  return el;
+}
+
 const nameOf = (who) => (who === "A" ? state.nameA : state.nameB);
 const otherOf = (who) => (who === "A" ? "B" : "A");
 
+// --- Routing ---------------------------------------------------------------
+// Hash routes work on static hosting with no server rules. The household tool
+// lives at #/ and keeps its in-memory state while you visit the other pages.
+// routeOf() lives in routes.js so it can be tested without a DOM.
+const ROUTES = {
+  "/": () => screens[state.screen](),
+  "/countries": renderCountries,
+  "/methods": renderMethods,
+};
+
 // --- Rendering -------------------------------------------------------------
+const screens = {
+  landing: renderLanding,
+  intro: renderIntro,
+  "answer-A": () => renderAnswers("A"),
+  pass: renderPass,
+  "answer-B": () => renderAnswers("B"),
+  reveal: renderReveal,
+  planner: renderPlanner,
+};
+
 function render() {
-  const screens = {
-    intro: renderIntro,
-    "answer-A": () => renderAnswers("A"),
-    pass: renderPass,
-    "answer-B": () => renderAnswers("B"),
-    reveal: renderReveal,
-    planner: renderPlanner,
-  };
-  app.replaceChildren(...screens[state.screen]());
+  const route = routeOf(location.hash);
+  const isLanding = route === "/" && state.screen === "landing";
+  app.className = isLanding ? "landing" : "wrap";
+  app.replaceChildren(...ROUTES[route]());
   window.scrollTo(0, 0);
   // Move focus to the new heading so screen readers announce the new screen.
   const heading = app.querySelector("h1");
@@ -77,6 +102,111 @@ function go(screen) {
 function errorBox() {
   if (!state.error) return null;
   return h("p", { class: "error", role: "alert", id: "form-error" }, state.error);
+}
+
+// "Answers stay on this device": shown on the landing, question and reveal
+// screens (UI brief section 2).
+function privacyLabel() {
+  return h("p", { class: "privacy-label" }, "Answers stay on this device");
+}
+
+// Landing: built from the "Phone · landing" mockup (desktop: "Desktop ·
+// landing"). The two figures come from the summary block in
+// country_tasks.json; if the file fails to load, the finding is left out
+// rather than shown with numbers typed in here.
+function renderLanding() {
+  const s = countryData && countryData.summary;
+  const art = h("div", { class: "landing-art", "aria-hidden": "true" },
+    h("picture", {},
+      h("source", { media: "(min-width: 900px)", srcset: "img/static4-w.webp", type: "image/webp" }),
+      h("img", { src: "img/static4-p.webp", alt: "", decoding: "async" })),
+    h("span", { class: "deco deco-l" }, "+"),
+    h("span", { class: "deco deco-r" }, "+"),
+    svg("svg", { class: "deco deco-star", viewBox: "0 0 24 24", fill: "none",
+      stroke: "currentColor", "stroke-width": "1.2" },
+      svg("path", { d: "M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z" })));
+
+  const text = h("div", { class: "landing-text" },
+    h("div", { class: "kickers" },
+      h("span", { class: "kicker" }, s ? `ISSP · ${s.n_countries} countries` : "ISSP 2022"),
+      h("span", { class: "kicker" }, "Fieldwork 2021–25")),
+    h("h1", {}, "The Hunt", h("br"), "and the Harvest"),
+    h("p", { class: "lede" },
+      "Two partners each say who does what at home, then see where your answers differ, " +
+      (s ? `next to what a ${s.n_countries}-country survey found.` : "next to what an international survey found.")));
+
+  const bottom = h("div", { class: "landing-bottom" },
+    s ? renderFinding(s) : null,
+    h("div", { class: "landing-actions" },
+      h("button", { type: "button", class: "primary pill", onclick: () => go("intro") },
+        "Try it together"),
+      h("div", { class: "landing-links" },
+        h("a", { href: "#/countries" }, "Read the analysis"),
+        privacyLabel())));
+
+  return [art, h("div", { class: "landing-inner" }, text, bottom)];
+}
+
+function renderFinding(s) {
+  const women = Math.round(s.women_pct_mean);
+  const men = Math.round(s.men_pct_mean);
+  const track = h("div", {
+    class: "track",
+    role: "img",
+    "aria-label": "Gap between the share of women and the share of men saying the woman " +
+      `usually looks after sick family. ${women} percent of women, ${men} percent of men.`,
+  },
+  h("div", { class: "track-rule" }),
+  [0, 1, 2, 3, 4].map(() => h("div", { class: "track-tick" })),
+  h("div", { class: "track-gap" }),
+  h("div", { class: "track-ring" }),
+  h("div", { class: "track-dot" }));
+  // CSSOM, not a style attribute: allowed under style-src 'self'.
+  track.style.setProperty("--women", `${s.women_pct_mean}%`);
+  track.style.setProperty("--men", `${s.men_pct_mean}%`);
+
+  return h("section", { class: "finding", "aria-labelledby": "finding-title" },
+    h("h2", { class: "kicker finding-panel-kicker", id: "finding-title" }, "What the survey found"),
+    h("div", { class: "finding-figures" },
+      h("div", {},
+        h("p", { class: "figure-num" }, `${women}%`),
+        h("p", { class: "figure-caption" }, "of women say the woman usually looks after sick family")),
+      h("div", { class: "figure-men" },
+        h("p", { class: "figure-num" }, `${men}%`),
+        h("p", { class: "figure-caption" }, "of men say so"))),
+    track,
+    h("div", { class: "track-ends", "aria-hidden": "true" }, h("span", {}, "0%"), h("span", {}, "100%")),
+    h("p", { class: "finding-note" }, "● women report   ○ men report   The glow is the gap."),
+    h("p", { class: "finding-note" },
+      "Looking after sick family, average across countries. Men and women here are different households."));
+}
+
+// --- Placeholder pages (built in Sessions 5b and 5c) ------------------------
+function pageNav(current) {
+  const links = [["#/", "The household tool"], ["#/countries", "Country view"], ["#/methods", "Methods and limits"]];
+  return h("nav", { class: "page-nav", "aria-label": "Pages" },
+    links.filter(([href]) => href !== current).map(([href, label]) => h("a", { href }, label)));
+}
+
+function renderCountries() {
+  return [
+    h("h1", {}, "Depends on who you ask"),
+    h("p", { class: "page-label" },
+      "A gap in reports, not proof that partners disagree. " +
+      "The men and women in this survey are different households."),
+    h("p", {}, "This page is being built. It will show, for each country, how partnered men " +
+      "and women describe who does the housework, with confidence intervals and a data table."),
+    pageNav("#/countries"),
+  ];
+}
+
+function renderMethods() {
+  return [
+    h("h1", {}, "Methods and limits"),
+    h("p", {}, "This page is being built. It will cover the data, the definitions fixed " +
+      "before any result, the weights, the caveats, the sensitivity checks, and what I got wrong."),
+    pageNav("#/methods"),
+  ];
 }
 
 function renderIntro() {
@@ -189,6 +319,7 @@ function renderAnswers(who) {
 
   return [
     h("h1", {}, `${nameOf(who)}'s answers`),
+    privacyLabel(),
     h("p", {}, `Answer on your own. ${nameOf(otherOf(who))} won't see these until you've both finished.`),
     h("p", { class: "hint" }, "“Me” means you, ", nameOf(who),
       "; “my partner” means ", nameOf(otherOf(who)), "."),
@@ -334,6 +465,7 @@ function renderReveal() {
 
   return [
     h("h1", {}, "Your results"),
+    privacyLabel(),
     privacyReminder(),
     h("p", { class: "summary" },
       `Agree on ${count("agree")}, slightly different on ${count("slightly different")}, ` +
@@ -580,4 +712,5 @@ async function start() {
   render();
 }
 
+window.addEventListener("hashchange", render);
 start();

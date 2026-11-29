@@ -11,6 +11,13 @@
   "cleaning",
   "meals"
  ],
+ "summary": {
+  "task": "care_sick",
+  "n_countries": 32,
+  "men_pct_mean": 38.0,
+  "women_pct_mean": 54.1,
+  "note": "Unweighted mean over countries; each country counts once."
+ },
  "countries": {
   "AU": {
    "name": "Australia",
