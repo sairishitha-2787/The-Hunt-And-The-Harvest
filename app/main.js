@@ -122,6 +122,7 @@ function focusHeading() {
 }
 
 let lastRoute = routeOf(location.hash);
+let rendered = false;
 
 function render() {
   const route = routeOf(location.hash);
@@ -133,7 +134,10 @@ function render() {
   app.replaceChildren(...ROUTES[route]());
   window.scrollTo(0, 0);
   // Move focus to the new heading so screen readers announce the new screen.
-  focusHeading();
+  // Not on the first load: focus stays at the top of the document, so the
+  // first Tab reaches "Skip to content" and the top bar.
+  if (rendered) focusHeading();
+  rendered = true;
 }
 
 function go(screen) {
