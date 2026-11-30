@@ -408,10 +408,12 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
   height: 330px;
   background: linear-gradient(180deg, rgb(3 8 12) 0%, rgb(3 8 12 / .94) 55%, rgb(3 8 12 / 0) 100%);
 }
+/* Runs to the bottom of the art (110 + 560 = 670px), so no unfaded strip is
+   left under the caption or links, whatever the phone's height. */
 .landing-art::after {
   top: 300px;
-  height: 300px;
-  background: linear-gradient(180deg, rgb(3 8 12 / 0) 0%, rgb(3 8 12 / .9) 50%, rgb(3 8 12) 100%);
+  height: 370px;
+  background: linear-gradient(180deg, rgb(3 8 12 / 0) 0, rgb(3 8 12 / .9) 150px, rgb(3 8 12) 300px);
 }
 .deco { position: absolute; color: var(--text); opacity: .75; font-weight: 300; font-size: 18px; line-height: 1; }
 .deco-l { left: 22px; top: 84px; }
