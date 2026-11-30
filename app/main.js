@@ -7,7 +7,7 @@ import { ANSWERS, QUESTIONS } from "./questions.js";
 import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from "./logic.js";
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
-import { routeOf } from "./routes.js";
+import { NAV_LINKS, clearsSession, navVisible, routeOf } from "./routes.js";
 import { SEX_LABEL, ciText, groupText, orderCountries, pct, pickList, resultText, smallNote }
   from "./countries.js";
 import { createCountryPicker } from "./country-picker.js";
@@ -67,8 +67,10 @@ const otherOf = (who) => (who === "A" ? "B" : "A");
 
 // --- Routing ---------------------------------------------------------------
 // Hash routes work on static hosting with no server rules. The household tool
-// lives at #/ and keeps its in-memory state while you visit the other pages.
-// routeOf() lives in routes.js so it can be tested without a DOM.
+// lives at #/. Leaving it for another page clears the session (names and
+// answers), so coming back starts at the landing and never shows anyone's
+// answers again. routeOf(), navVisible() and clearsSession() live in
+// routes.js so they can be tested without a DOM.
 const ROUTES = {
   "/": () => screens[state.screen](),
   "/countries": renderCountries,
@@ -86,18 +88,52 @@ const screens = {
   planner: renderPlanner,
 };
 
-function render() {
-  const route = routeOf(location.hash);
-  const isLanding = route === "/" && state.screen === "landing";
-  app.className = isLanding ? "landing" : route === "/methods" ? "wrap wrap-wide" : "wrap";
-  app.replaceChildren(...ROUTES[route]());
-  window.scrollTo(0, 0);
-  // Move focus to the new heading so screen readers announce the new screen.
+// --- Top bar -----------------------------------------------------------------
+// Built once, outside #app, and updated by render(): hidden on the
+// mid-session screens; the current page has aria-current="page".
+// "Skip to content" moves focus to the page's h1 without touching the hash
+// (a #fragment would be read as a route).
+const navLinks = NAV_LINKS.map(([route, label]) => h("a", { href: `#${route}` }, label));
+const skipLink = h("a", { class: "skip-link", href: "#app", onclick: (e) => {
+  e.preventDefault();
+  focusHeading();
+} }, "Skip to content");
+const siteNav = h("header", { class: "site-nav" },
+  skipLink,
+  h("nav", { class: "site-nav-inner", "aria-label": "Main" },
+    h("a", { class: "site-name", href: "#/" }, "The Hunt and the Harvest"),
+    h("ul", { class: "site-links" }, navLinks.map((a) => h("li", {}, a)))));
+app.before(siteNav);
+
+function updateNav(route) {
+  siteNav.hidden = !navVisible(route, state.screen);
+  navLinks.forEach((a, i) => {
+    if (NAV_LINKS[i][0] === route) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+}
+
+function focusHeading() {
   const heading = app.querySelector("h1");
   if (heading) {
     heading.tabIndex = -1;
     heading.focus();
   }
+}
+
+let lastRoute = routeOf(location.hash);
+
+function render() {
+  const route = routeOf(location.hash);
+  if (clearsSession(lastRoute, route)) state = freshState();
+  lastRoute = route;
+  updateNav(route);
+  const isLanding = route === "/" && state.screen === "landing";
+  app.className = isLanding ? "landing" : route === "/methods" ? "wrap wrap-wide" : "wrap";
+  app.replaceChildren(...ROUTES[route]());
+  window.scrollTo(0, 0);
+  // Move focus to the new heading so screen readers announce the new screen.
+  focusHeading();
 }
 
 function go(screen) {
@@ -202,12 +238,6 @@ function renderFinding(s) {
 }
 
 // --- Country view ------------------------------------------------------------
-function pageNav(current) {
-  const links = [["#/", "The household tool"], ["#/countries", "Country view"], ["#/methods", "Methods and limits"]];
-  return h("nav", { class: "page-nav", "aria-label": "Pages" },
-    links.filter(([href]) => href !== current).map(([href, label]) => h("a", { href }, label)));
-}
-
 function gapLabel() {
   return h("p", { class: "page-label" },
     "A gap in reports, not proof that partners disagree. " +
@@ -269,7 +299,6 @@ function renderCountries() {
       gapLabel(),
       h("p", { class: "error", role: "alert" },
         "The country figures could not be loaded. Try reloading the page."),
-      pageNav("#/countries"),
     ];
   }
   const { counts, min_group: minGroup } = sayDo;
@@ -321,7 +350,6 @@ function renderCountries() {
     h("details", { class: "table-details" },
       h("summary", { id: "table-title" }, "The same numbers as a table"),
       dataTable(all, minGroup)),
-    pageNav("#/countries"),
   ];
 }
 
@@ -482,7 +510,6 @@ function renderMethods() {
     h("h1", {}, "Methods and limits"),
     h("div", { class: "methods-grid" }, SECTIONS.map(card)),
     h("p", { class: "methods-more" }, "Full methods: ", repoLink(FULL_METHODS), " on GitHub."),
-    pageNav("#/methods"),
   ];
 }
 

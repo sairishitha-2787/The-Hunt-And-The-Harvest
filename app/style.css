@@ -63,7 +63,13 @@ body {
   font-family: var(--font-body);
   font-size: 1.0625rem;
   line-height: 1.5;
+  /* Top bar, then the page; the landing grows to fill the rest. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
 }
+body > main { width: 100%; }
 
 .wrap {
   max-width: 480px;
@@ -87,6 +93,66 @@ p { margin: 0 0 12px; }
 h1:focus { outline: none; } /* focused only to announce a new screen */
 
 .hint { font-size: 0.9375rem; }
+
+/* --- Top bar: on every page except mid-session household screens ---------
+   Solid --bg, so its text is checked by the --text/--bg pair in
+   contrast.test.js, over the landing art too. Plain links that wrap. */
+.site-nav { position: relative; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.site-nav-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 24px;
+}
+.site-name {
+  padding: 8px 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  color: var(--text);
+  text-decoration: none;
+}
+.site-links { display: flex; flex-wrap: wrap; column-gap: 20px; margin: 0; padding: 0; list-style: none; }
+.site-links a {
+  display: inline-block;
+  padding: 12px 0;
+  font-size: 15px;
+  color: var(--text);
+  text-decoration: none;
+  text-underline-offset: 6px;
+}
+.site-name:hover, .site-links a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+/* Current page: a 2px --accent underline, not colour alone. */
+.site-links a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+}
+/* Off-screen until it has keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: 8px;
+  z-index: 3;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-weight: 600;
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
 
 a { color: var(--accent); }
 
@@ -319,8 +385,9 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .landing {
   position: relative;
   overflow: hidden;
-  min-height: 100vh;
-  min-height: 100svh;
+  flex: 1 0 auto; /* fills the screen below the top bar */
+  display: flex;
+  flex-direction: column;
 }
 .landing-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .landing-art img {
@@ -353,8 +420,8 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
   position: relative;
   z-index: 1;
   box-sizing: border-box;
-  min-height: 100vh;
-  min-height: 100svh;
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
   padding: 22px;
@@ -499,6 +566,7 @@ button.pill {
   .deco-r { right: 72px; top: 150px; }
   .deco-star { left: auto; right: 18%; top: 210px; width: 22px; height: 22px; }
 
+  .site-nav-inner { padding: 0 72px; } /* lines up with the landing text */
   .landing-inner {
     max-width: 1440px;
     padding: 48px 72px;
@@ -530,8 +598,6 @@ button.pill {
 }
 
 /* --- Shared page parts (#/countries, #/methods) ------------------------ */
-.page-nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; }
-.page-nav a { display: inline-block; padding: 12px 0; }
 .page-label { color: var(--muted); font-size: 0.9375rem; }
 
 /* --- Country view (#/countries) --------------------------------------------
