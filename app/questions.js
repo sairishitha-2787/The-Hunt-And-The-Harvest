@@ -2,7 +2,7 @@
 // The 6 ISSP items use the wording and order of definitions.md (v39-v44);
 // `id` matches the task keys in data/country_tasks.json.
 // The 4 invisible-work items are not in ISSP (issp: false), so there are no
-// country figures for them.
+// ISSP figures for them in data/country_tasks.json.
 
 export const ANSWERS = [
   { value: "always_me", label: "Always me" },
