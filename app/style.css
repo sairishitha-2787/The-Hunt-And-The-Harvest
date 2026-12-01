@@ -268,7 +268,9 @@ button:active { transform: translateY(1px); }
 .turn { margin: 0 0 20px; font-weight: 600; }
 .turn .kicker { display: inline; margin-right: 6px; }
 .task-title { font-style: normal; font-size: 1.75rem; line-height: 1.2; text-shadow: none; }
-.step { display: block; margin-bottom: 8px; font-family: var(--font-body); font-size: 12px;
+/* 14px (no text under 14px); the margin gives back the 3px the taller line
+   takes, so the question below does not move. */
+.step { display: block; margin-bottom: 5px; font-family: var(--font-body); font-size: 14px;
   font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .range-label { display: block; font-weight: 600; margin: 24px 0 8px; }
 
