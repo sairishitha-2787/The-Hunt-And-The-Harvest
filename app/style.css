@@ -966,7 +966,9 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .dotplot { display: block; width: 100%; min-width: 358px; height: auto; font-family: var(--font-body); }
 .dotplot text { fill: var(--text); font-size: 14px; }
 .dotplot .tick { fill: var(--muted); }
-.dotplot .micro { fill: var(--muted); font-size: 12px; letter-spacing: 0.06em; }
+/* 14px at 390px (1 unit = 1px). Tighter spacing keeps "BOTH UNDER 50"
+   clear of the 0% line at x = 120. */
+.dotplot .micro { fill: var(--muted); font-size: 14px; letter-spacing: 0.03em; }
 .dotplot .name.is-small { fill: var(--muted); }
 .dotplot .grid { stroke: var(--line); stroke-opacity: 0.35; stroke-width: 1; }
 .dotplot .mid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
