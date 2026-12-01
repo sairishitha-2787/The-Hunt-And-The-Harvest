@@ -1,5 +1,5 @@
 // Flag-drum country picker: a vertical scroll-snap list with a CSS 3D tilt,
-// no library. Used on #/countries and on the household setup screen.
+// no library. Used on #/countries.
 //
 // - The drum is a real listbox (role="listbox", role="option",
 //   aria-activedescendant): arrow keys, Home/End, PageUp/PageDown and

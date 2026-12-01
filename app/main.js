@@ -22,7 +22,7 @@ const app = document.createElement("main");
 app.id = "app";
 document.getElementById("app").replaceWith(app);
 
-let countryData = null; // loaded once at start, whatever the user picks later
+let countryData = null; // app/data/country_tasks.json, for the landing hero's figures
 let sayDo = null; // app/data/say_do.json, for the country view and the landing dots
 let sampleFlow = null; // app/data/sample_flow.json, for the landing story
 
@@ -33,8 +33,6 @@ function freshState() {
     screen: "intro", // intro -> answer-A -> pass -> answer-B -> reveal <-> planner
     nameA: "",
     nameB: "",
-    country: "", // code from country_tasks.json, or "" for none
-    womanIs: "", // "A", "B" or "" (not said)
     step: 0, // index into QUESTIONS on the answer-A / answer-B screens
     answers: { A: {}, B: {} },
     plan: null, // set when the planner is first opened; see freshPlan()
@@ -828,10 +826,10 @@ function renderMethods() {
   ];
 }
 
+// --- Household tool (#/tool): setup ------------------------------------------
+// The tool compares the two partners with each other only: setup asks for
+// their two names and nothing else (tool.test.js checks this).
 function renderIntro() {
-  const womanLabelA = h("span", {}, state.nameA || "Partner A");
-  const womanLabelB = h("span", {}, state.nameB || "Partner B");
-
   const nameInput = (who) =>
     h("input", {
       id: `name-${who}`,
@@ -840,32 +838,7 @@ function renderIntro() {
       autocomplete: "off",
       maxlength: "40",
       value: nameOf(who),
-      oninput: (e) => {
-        const label = who === "A" ? womanLabelA : womanLabelB;
-        label.textContent = e.target.value.trim() || `Partner ${who}`;
-      },
     });
-
-  // Flag drum when the figures loaded; otherwise a disabled select says so.
-  // The picker's <select> carries name="country", so the form reads it.
-  const countryField = countryData
-    ? createCountryPicker({
-        id: "country",
-        label: "Country to compare with (optional)",
-        name: "country",
-        countries: pickList(Object.entries(countryData.countries)
-          .map(([code, c]) => ({ code, name: c.name }))),
-        placeholder: "No country",
-        value: state.country,
-      }).element
-    : [h("label", { for: "country-select" }, "Country to compare with (optional)"),
-      h("select", { id: "country-select", name: "country", disabled: true },
-        h("option", { value: "" }, "Country figures unavailable"))];
-
-  const womanOption = (value, label) =>
-    h("label", { class: "choice" },
-      h("input", { type: "radio", name: "woman", value, checked: state.womanIs === value }),
-      label);
 
   const form = h("form", { novalidate: true, onsubmit: onIntroSubmit },
     h("div", { class: "field" },
@@ -874,13 +847,6 @@ function renderIntro() {
     h("div", { class: "field" },
       h("label", { for: "name-B" }, "Second partner's name"),
       nameInput("B")),
-    h("div", { class: "field" },
-      countryField),
-    h("fieldset", { class: "field" },
-      h("legend", {}, "Which of you is the woman? (optional, for the survey figures)"),
-      womanOption("", "Prefer not to say / doesn't apply"),
-      womanOption("A", womanLabelA),
-      womanOption("B", womanLabelB)),
     errorBox(),
     h("button", { type: "submit", class: "primary" }, "Start"),
   );
@@ -900,8 +866,6 @@ function onIntroSubmit(e) {
   const nameB = form.elements["name-B"].value.trim() || "Partner B";
   state.nameA = nameA;
   state.nameB = nameB;
-  state.country = form.elements.country.value;
-  state.womanIs = form.elements.woman.value;
   if (nameA === nameB) {
     state.error = "Please use two different names, so the results are clear.";
     render();
@@ -1095,8 +1059,8 @@ function renderReveal() {
     h("p", { class: "legend", "aria-hidden": "true" },
       h("span", {}, `● ${state.nameA}`), h("span", {}, `○ ${state.nameB}`),
       h("span", {}, "The glow marks two or more steps apart.")),
-    // The tool compares the two partners only; survey figures are on the
-    // landing and the Country view, never set against one household.
+    // The tool compares the two partners only; the survey figures are on the
+    // landing and the analysis pages, never set against one household.
     h("p", { class: "hint" },
       "This compares the two of you in one household, not your household with the survey."),
     h("h2", {}, "Household tasks"),
