@@ -1,0 +1,22 @@
+{
+ "description": "Respondents at each step of the sample, all 32 countries together (TOTAL row). Unweighted counts.",
+ "source": "results/sample_flow.csv",
+ "steps": [
+  {
+   "column": "all_respondents",
+   "n": 45762
+  },
+  {
+   "column": "partnered",
+   "n": 27392
+  },
+  {
+   "column": "shared_known",
+   "n": 26897
+  },
+  {
+   "column": "supporters",
+   "n": 16300
+  }
+ ]
+}

@@ -10,6 +10,12 @@
   --btn-bg: #F2F6FF;
   --btn-text: #03080C;
   --glow: rgb(130, 215, 255);
+  /* Motion: one easing curve, three durations (story.js EASE matches --ease).
+     Only transform and opacity are animated. */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --dur-1: 160ms; /* small state changes: a picked dot */
+  --dur-2: 480ms; /* a step sliding in */
+  --dur-3: 900ms; /* the hero marks, the narrowing bar, the dots */
   --font-display: "Instrument Serif", Georgia, serif;
   --font-task: "Young Serif", Georgia, serif;
   --font-body: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -382,40 +388,61 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .suggestions { margin: 0; padding-left: 1.25em; }
 .suggestions li { margin-bottom: 8px; }
 
-/* --- Landing (#/): "Phone · landing" and "Desktop · landing" mockups ------- */
-/* Phone art below 900px, desktop art from 900px (one <picture>, one download). */
+/* --- Landing (#/): a five-part scroll story ---------------------------------
+   Hero, how it works, where the numbers come from, find your country, call to
+   action. Base rules are the FINAL state (what reduced motion and no-JS see).
+   Motion is added further down, only under prefers-reduced-motion:
+   no-preference: scroll-driven animations where supported, otherwise
+   .motion-io transitions started by an IntersectionObserver (main.js).
+   Only transform and opacity ever move; one curve (--ease), three durations. */
 .landing {
   position: relative;
-  overflow: hidden;
-  flex: 1 0 auto; /* fills the screen below the top bar */
+  overflow-x: clip; /* not hidden: sticky and view timelines need the page to scroll */
+  flex: 1 0 auto;
+}
+.hero { position: relative; }
+.hero-sticky {
+  position: relative;
+  min-height: calc(100svh - var(--nav-h, 0px)); /* first screen, under the top bar */
   display: flex;
   flex-direction: column;
+  overflow: clip;
 }
+/* Phone art below 900px, desktop art from 900px (one <picture> per band, one download). */
 .landing-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.art-band { position: absolute; inset: 0; }
+/* The top band moves right, away from the title: its star beam must never
+   slide under text (checked on real pixels at 1536px). */
+.art-band-1 { clip-path: inset(0 0 55% 0); --shift: 12px; }
+.art-band-2 { clip-path: inset(45% 0 30% 0); --shift: -8px; }
+.art-band-3 { clip-path: inset(70% 0 0 0); --shift: 6px; }
 .landing-art img {
   position: absolute;
-  left: 0;
+  left: -12px; /* 12px spare each side, so a shifted band never shows an edge */
   top: 110px;
-  width: 100%;
+  width: calc(100% + 24px);
   height: 560px;
   object-fit: cover;
   object-position: 50% 40%;
 }
-/* Dark fades keep text off the busiest part of the art. */
+/* Dark fades keep text off the busiest part of the art. On phones the top
+   fade sits above the art (z-index) and reaches past the lede, so the star's
+   beam never runs behind text (checked on real pixels at 390px). */
 .landing-art::before, .landing-art::after { content: ""; position: absolute; left: 0; width: 100%; }
 .landing-art::before {
+  z-index: 1;
   top: 0;
-  height: 330px;
-  background: linear-gradient(180deg, rgb(3 8 12) 0%, rgb(3 8 12 / .94) 55%, rgb(3 8 12 / 0) 100%);
+  height: 380px;
+  background: linear-gradient(180deg, rgb(3 8 12) 0%, rgb(3 8 12 / .94) 70%, rgb(3 8 12 / 0) 100%);
 }
 /* Runs to the bottom of the art (110 + 560 = 670px), so no unfaded strip is
-   left under the caption or links, whatever the phone's height. */
+   left under the caption, whatever the phone's height. */
 .landing-art::after {
   top: 300px;
   height: 370px;
   background: linear-gradient(180deg, rgb(3 8 12 / 0) 0, rgb(3 8 12 / .9) 150px, rgb(3 8 12) 300px);
 }
-.deco { position: absolute; color: var(--text); opacity: .75; font-weight: 300; font-size: 18px; line-height: 1; }
+.deco { position: absolute; z-index: 2; color: var(--text); opacity: .75; font-weight: 300; font-size: 18px; line-height: 1; }
 .deco-l { left: 22px; top: 84px; }
 .deco-r { right: 22px; top: 84px; }
 .deco-star { left: 300px; top: 112px; width: 16px; height: 16px; opacity: 1; }
@@ -423,7 +450,6 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .landing-inner {
   position: relative;
   z-index: 1;
-  box-sizing: border-box;
   flex: 1 0 auto;
   width: 100%;
   max-width: 480px;
@@ -433,6 +459,7 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
   flex-direction: column;
 }
 .landing-text, .landing-actions, .finding { display: flex; flex-direction: column; }
+.landing-text { margin-bottom: 24px; }
 .kicker {
   display: block;
   font-size: 12px;
@@ -444,9 +471,8 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .kickers { display: flex; flex-direction: column; gap: 4px; }
 .landing h1 { margin: 24px 0 0; font-size: clamp(40px, 12.8vw, 50px); line-height: .95; }
 .lede { margin: 12px 0 0; max-width: 320px; font-size: 16px; line-height: 1.45; }
-.landing-bottom { margin-top: auto; }
 
-.finding { padding-top: 14px; border-top: 1px solid var(--line); }
+.finding { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
 .finding-panel-kicker { display: none; }
 .finding-figures { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .figure-men { margin-top: 34px; }
@@ -508,10 +534,193 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
   border-radius: 50%;
   background: var(--text);
 }
+/* Hero track: offsets in cqw (1% of this track's width) for the start state. */
+.track-meet { container-type: inline-size; }
+.track-meet .track-gap { transform-origin: center; }
 .track-ends { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
 .finding-note { margin-top: 8px; }
-.finding-note + .finding-note { margin-top: 6px; }
 
+/* Story sections after the hero. */
+.story {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 64px 22px 0;
+}
+.story h2 {
+  margin: 0 0 20px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 2.25rem;
+  line-height: 1.05;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What we found: two stacked bars on one scale (every country). Segments are
+   told apart by fill AND by the text key below each bar: solid --text (clear
+   majority), solid --muted (clear minority), --line outline (unclear). The
+   unfilled end is groups too small to call. */
+.vbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.vbar-label { margin: 0 0 8px; font-family: var(--font-task); font-size: 1.25rem; }
+.vbar {
+  position: relative;
+  height: 28px;
+  border-bottom: 1px solid var(--line); /* the full 32-country scale */
+  transform-origin: left center;
+}
+.vseg {
+  position: absolute;
+  top: 0;
+  bottom: 4px;
+  left: calc(var(--start) * 100%);
+  width: calc(var(--width) * 100%);
+  border-right: 2px solid var(--bg); /* a gap between neighbouring segments */
+}
+.vseg-clear-majority { background: var(--text); }
+.vseg-clear-minority { background: var(--muted); }
+.vseg-unclear { box-sizing: border-box; border: 2px solid var(--line); background: var(--bg); }
+.vbar-key {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 15px;
+}
+.vbar-key li { display: flex; align-items: center; gap: 8px; }
+.vkey { display: inline-block; flex: none; width: 14px; height: 14px; }
+.vbar-note { margin: 20px 0 0; font-size: 14px; color: var(--muted); }
+
+/* Where the numbers come from: one bar per step, centred, scaled to its share. */
+.funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.funnel-step {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 12px;
+}
+.funnel-label { font-size: 15px; color: var(--muted); }
+.funnel-n {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+  min-width: 6ch; /* room for any count, so counting never moves the layout */
+  text-align: right;
+}
+.funnel-bar {
+  grid-column: 1 / -1;
+  height: 10px;
+  margin-top: 6px;
+  background: var(--text);
+  transform: scaleX(var(--w));
+  transform-origin: center;
+}
+.funnel-step:last-child .funnel-bar {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+
+/* Find your country: 32 dots on a 0-100% scale, stacked in rows (main.js
+   sets --row and --rows so no two dots in a row are closer than --hit-w).
+   Each dot's target is --hit-w wide and --row-h tall (at least 24px both). */
+.dots-chart { margin: 24px 0 0; padding: 0 16px; }
+.cdots {
+  --hit-w: 32px;
+  --row-h: 24px;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: calc(var(--rows, 1) * var(--row-h));
+  border-bottom: 1px solid var(--line);
+}
+.cdot-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--row, 0) * var(--row-h));
+  height: var(--row-h);
+  pointer-events: none;
+  transform: translateX(var(--x));
+}
+.cdot {
+  position: absolute;
+  left: calc(var(--hit-w) / -2);
+  top: 0;
+  width: var(--hit-w);
+  min-height: 0;
+  height: var(--row-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+}
+.cdot::before, .cdot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.cdot::before { width: 14px; height: 14px; background: var(--text); }
+.cdot.is-small::before { box-sizing: border-box; background: var(--bg); border: 2px dashed var(--muted); }
+/* Picked: a ring round the dot (shape, not colour alone). */
+.cdot::after {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  opacity: 0;
+}
+.cdot:hover::after { opacity: .5; }
+.cdot[aria-pressed="true"]::after { opacity: 1; }
+.cdot:active { transform: none; }
+.dots-axis {
+  position: relative;
+  height: 22px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.dots-axis span { position: absolute; top: 0; transform: translateX(-50%); }
+.dots-axis span:nth-child(1) { left: 0; }
+.dots-axis span:nth-child(2) { left: 50%; }
+.dots-axis span:nth-child(3) { left: 100%; }
+.dots-legend { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.dot-detail {
+  min-height: 118px; /* room for name and two lines: picking never moves the page */
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.dot-detail p { margin: 0; }
+.dot-hint { color: var(--muted); }
+.dot-name { font-family: var(--font-task); font-size: 1.25rem; }
+.dot-line {
+  display: grid;
+  grid-template-columns: 4.5em 4.5em 1fr;
+  gap: 8px;
+  font-size: 15px;
+}
+.dot-detail .dot-line { margin-top: 6px; }
+.dot-sex { color: var(--muted); }
+.dot-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Call to action */
 .landing-actions { margin-top: 18px; }
 button.pill {
   margin: 0;
@@ -532,6 +741,39 @@ button.pill {
   justify-content: space-between;
 }
 .landing-links a { padding: 12px 0; font-size: 16px; color: var(--text); }
+/* The main action is a link styled as the pill button (it changes page). */
+a.pill-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 24px;
+  border: 2px solid var(--btn-bg);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--glow) 25%, transparent);
+}
+a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Closing strip: quiet and still, no motion. */
+.closing-strip {
+  margin-top: 72px;
+  border-top: 1px solid var(--line);
+}
+.closing-strip p {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 22px 40px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.closing-strip a { color: var(--text); }
 
 /* "Answers stay on this device": bordered micro-label (UI brief section 2). */
 .privacy-label {
@@ -552,20 +794,26 @@ button.pill {
      and fades to transparent past it (no hard edge). Contrast of text over
      the composited art is checked in the browser, not just token pairs. */
   .landing-art img {
-    left: 0;
     top: 0;
-    width: 100%;
     height: 100%;
     object-position: 55% 45%;
   }
   .landing-art::before {
+    z-index: auto; /* under the art, as before: desktop look unchanged */
     top: 0;
     width: 100%;
     height: 100%;
     background: linear-gradient(90deg,
       rgb(3 8 12 / .94) 0%, rgb(3 8 12 / .9) 40%, rgb(3 8 12 / .75) 58%, rgb(3 8 12 / 0) 85%);
   }
-  .landing-art::after { display: none; }
+  /* Fades the art into --bg at the bottom of the first screen (no hard edge
+     where the story begins). */
+  .landing-art::after {
+    top: auto;
+    bottom: 0;
+    height: 180px;
+    background: linear-gradient(180deg, rgb(3 8 12 / 0), rgb(3 8 12));
+  }
   .deco-l { left: 72px; top: 150px; }
   .deco-r { right: 72px; top: 150px; }
   .deco-star { left: auto; right: 18%; top: 210px; width: 22px; height: 22px; }
@@ -576,18 +824,17 @@ button.pill {
     padding: 48px 72px;
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: 1fr auto;
     column-gap: 24px;
   }
-  .landing-text { grid-column: 1 / 8; }
-  .kickers { flex-direction: row; justify-content: space-between; align-items: center; }
+  .landing-text { grid-column: 1 / 8; margin-bottom: 0; }
+  /* Side by side on the left, where the art is darkest: spread across the
+     column, "Fieldwork" sat by the star's glow (4.54:1 at worst). */
+  .kickers { flex-direction: row; gap: 32px; align-items: center; }
   .landing h1 { margin-top: 60px; font-size: clamp(64px, 8vw, 120px); }
   .lede { margin-top: 22px; max-width: 520px; font-size: 20px; }
-  .landing-bottom { display: contents; }
-  .landing-actions { grid-column: 1 / 8; grid-row: 2; align-self: end; max-width: 420px; margin-top: 30px; }
   .finding {
     grid-column: 8 / 13;
-    grid-row: 1 / 3;
+    grid-row: 1;
     align-self: end;
     margin-bottom: 60px;
     padding: 28px 30px;
@@ -599,6 +846,97 @@ button.pill {
   .figure-caption { font-size: 16px; max-width: 190px; }
   .track-ends { font-size: 16px; }
   button.pill { padding: 0 44px; }
+
+  .story { max-width: 1440px; padding: 120px 72px 0; }
+  .story h2 { font-size: clamp(44px, 4vw, 64px); margin-bottom: 36px; }
+  .vbars { max-width: 880px; }
+  .story-flow .funnel { max-width: 880px; }
+  .funnel-label { font-size: 17px; }
+  .funnel-n { font-size: 2.75rem; }
+  .story-dots > p, .dots-legend { max-width: 640px; }
+  .dot-detail { max-width: 520px; }
+  .story-cta .landing-actions { max-width: 420px; }
+  a.pill-link { padding: 0 44px; }
+  .closing-strip { margin-top: 120px; }
+  .closing-strip p { max-width: 1440px; padding: 28px 72px 48px; }
+}
+
+/* Wide screens with a mouse: narrower dot targets (still above the 24px
+   minimum), so the stack stays low. */
+@media (min-width: 900px) and (pointer: fine) { .cdots { --hit-w: 26px; } }
+
+/* --- Story motion -------------------------------------------------------------
+   Keyframes give only the START state; the end is each element's own rule
+   above. No keyframe loops (story.test.js checks). */
+@keyframes meet-dot { from { transform: translateX(var(--from-dot)); } }
+@keyframes meet-ring { from { transform: translateX(var(--from-ring)); } }
+@keyframes meet-gap { from { transform: scaleX(0); } }
+@keyframes band-shift { to { transform: translateX(var(--shift)); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes narrow { from { transform: scaleX(1); } }
+@keyframes drift { from { opacity: 0; transform: translate(calc(var(--x) + var(--dx)), var(--dy)); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cdot::after { transition: opacity var(--dur-1) var(--ease); }
+
+  /* Scroll-driven: tied to scroll position, reversible, no timers. */
+  @supports (animation-timeline: view()) {
+    /* Sticky, not hijacked: the hero stays put for half a screen of normal
+       scrolling while the dot and ring move apart. */
+    .hero { height: calc(100svh - var(--nav-h, 0px) + 50svh); }
+    .hero-sticky { position: sticky; top: 0; }
+    .track-meet .track-dot, .track-meet .track-ring, .track-meet .track-gap, .art-band img {
+      animation-timing-function: var(--ease);
+      animation-fill-mode: both;
+      animation-timeline: scroll(root);
+      animation-range: 0 45svh;
+    }
+    .track-meet .track-dot { animation-name: meet-dot; }
+    .track-meet .track-ring { animation-name: meet-ring; }
+    .track-meet .track-gap { animation-name: meet-gap; }
+    .art-band img { animation-name: band-shift; animation-range: 0 100svh; }
+
+    /* Men's bar grows first, then women's, as the pair scrolls in. */
+    .vbars { view-timeline: --vbars block; }
+    .vbar {
+      animation: grow var(--ease) both;
+      animation-timeline: --vbars;
+      animation-range: entry 20% entry 80%;
+    }
+    .vbar-row:nth-child(2) .vbar { animation-range: entry 45% entry 100%; }
+
+    .funnel { view-timeline: --funnel block; }
+    .funnel-bar {
+      animation: narrow var(--ease) both;
+      animation-timeline: --funnel;
+      animation-range: entry 25% entry 100%;
+    }
+
+    .cdots { view-timeline: --dots block; }
+    .cdot-lane {
+      animation: drift var(--ease) both;
+      animation-timeline: --dots;
+      animation-range: entry 0% cover 45%;
+    }
+  }
+
+  /* Fallback (no scroll-driven animations): main.js adds .motion-io to <html>
+     and .is-in once a part is in view (the hero on first scroll). */
+  .motion-io .track-meet .track-dot, .motion-io .track-meet .track-ring,
+  .motion-io .track-meet .track-gap, .motion-io .funnel-bar {
+    transition: transform var(--dur-3) var(--ease);
+  }
+  .motion-io .hero:not(.is-in) .track-meet .track-dot { transform: translateX(var(--from-dot)); }
+  .motion-io .hero:not(.is-in) .track-meet .track-ring { transform: translateX(var(--from-ring)); }
+  .motion-io .hero:not(.is-in) .track-meet .track-gap { transform: scaleX(0); }
+  .motion-io .vbar { transition: transform var(--dur-2) var(--ease); }
+  .motion-io .vbars:not(.is-in) .vbar { transform: scaleX(0); }
+  .motion-io .funnel:not(.is-in) .funnel-bar { transform: none; }
+  .motion-io .cdot-lane { transition: opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease); }
+  .motion-io .cdots:not(.is-in) .cdot-lane {
+    opacity: 0;
+    transform: translate(calc(var(--x) + var(--dx)), var(--dy));
+  }
 }
 
 /* --- Shared page parts (#/countries, #/methods) ------------------------ */

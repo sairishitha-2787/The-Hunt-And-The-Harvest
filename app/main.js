@@ -8,15 +8,23 @@ import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { NAV_LINKS, clearsSession, navVisible, routeOf } from "./routes.js";
-import { SEX_LABEL, ciText, groupText, orderCountries, pct, pickList, resultText, smallNote }
-  from "./countries.js";
+import { SEX_LABEL, ciText, groupText, orderCountries, pct, pickList, resultText, smallNote,
+  verdictWord } from "./countries.js";
 import { createCountryPicker } from "./country-picker.js";
 import { COMMIT_URL, FULL_METHODS, REPO, SAMPLE_FLOW, SECTIONS } from "./methods.js";
+import { countAt, driftFrom, formatCount, funnelWidths, heroMarks, stackRows, stackSegments }
+  from "./story.js";
 
-const app = document.getElementById("app");
+// The page is drawn into a new <main>, swapped in for the static one in
+// index.html (which shows the title and a no-JavaScript note). A new element
+// has no earlier position, so the first render is not a layout shift.
+const app = document.createElement("main");
+app.id = "app";
+document.getElementById("app").replaceWith(app);
 
 let countryData = null; // loaded once at start, whatever the user picks later
-let sayDo = null; // app/data/say_do.json, for the country view
+let sayDo = null; // app/data/say_do.json, for the country view and the landing dots
+let sampleFlow = null; // app/data/sample_flow.json, for the landing story
 
 let state = freshState();
 
@@ -66,10 +74,10 @@ const nameOf = (who) => (who === "A" ? state.nameA : state.nameB);
 const otherOf = (who) => (who === "A" ? "B" : "A");
 
 // --- Routing ---------------------------------------------------------------
-// Hash routes work on static hosting with no server rules. The landing is #/
-// and the household tool lives at #/tool. Leaving the tool for another page
-// clears the session (names and answers), so coming back starts at setup and
-// never shows anyone's answers again. routeOf(), navVisible() and
+// Hash routes work on static hosting with no server rules. The landing story
+// is #/ and the household tool lives at #/tool. Leaving the tool for another
+// page clears the session (names and answers), so coming back starts at setup
+// and never shows anyone's answers again. routeOf(), navVisible() and
 // clearsSession() live in routes.js so they can be tested without a DOM.
 const ROUTES = {
   "/": renderLanding,
@@ -105,6 +113,13 @@ const siteNav = h("header", { class: "site-nav" },
     h("ul", { class: "site-links" }, navLinks.map((a) => h("li", {}, a)))));
 app.before(siteNav);
 
+// The landing's first screen is the viewport less the top bar; the bar's
+// height is read here, before the first render, and kept up to date.
+const setNavHeight = () =>
+  document.documentElement.style.setProperty("--nav-h", `${siteNav.offsetHeight}px`);
+setNavHeight();
+new ResizeObserver(setNavHeight).observe(siteNav);
+
 function updateNav(route) {
   siteNav.hidden = !navVisible(route, state.screen);
   navLinks.forEach((a, i) => {
@@ -121,18 +136,28 @@ function focusHeading() {
   }
 }
 
+// The page box for a route.
+function mainClass(route) {
+  if (route === "/") return "landing";
+  return route === "/methods" ? "wrap wrap-wide" : "wrap";
+}
+
 let lastRoute = routeOf(location.hash);
 let rendered = false;
+let stopStory = () => {};
 
 function render() {
+  stopStory();
+  stopStory = () => {};
   const route = routeOf(location.hash);
   if (clearsSession(lastRoute, route)) state = freshState();
   lastRoute = route;
   updateNav(route);
   const isLanding = route === "/";
-  app.className = isLanding ? "landing" : route === "/methods" ? "wrap wrap-wide" : "wrap";
+  app.className = mainClass(route);
   app.replaceChildren(...ROUTES[route]());
   window.scrollTo(0, 0);
+  if (isLanding) stopStory = startStory(app);
   // Move focus to the new heading so screen readers announce the new screen.
   // Not on the first load: focus stays at the top of the document, so the
   // first Tab reaches "Skip to content" and the top bar.
@@ -157,41 +182,47 @@ function privacyLabel() {
   return h("p", { class: "privacy-label" }, "Answers stay on this device");
 }
 
-// Landing: built from the "Phone · landing" mockup (desktop: "Desktop ·
-// landing"). The two figures come from the summary block in
-// country_tasks.json; if the file fails to load, the finding is left out
-// rather than shown with numbers typed in here.
+// --- Landing (#/): a five-part scroll story --------------------------------
+// Hero, how it works, where the numbers come from, find your country, and the
+// call to action. Every figure is loaded from data/ (the hero from the summary
+// block in country_tasks.json, the flow from sample_flow.json, the dots from
+// say_do.json); if a file fails to load, its figures are left out rather than
+// typed in here. Motion: style.css animates transform and opacity only, tied
+// to scroll where the browser supports scroll-driven animations; otherwise
+// startStory() below adds .is-in from an IntersectionObserver. With reduced
+// motion everything is drawn in its final place and nothing moves.
 function renderLanding() {
-  const s = countryData && countryData.summary;
-  const art = h("div", { class: "landing-art", "aria-hidden": "true" },
+  return [renderHero(), renderFound(), renderFlow(), renderCountryDots(), renderCta(), renderClosing()];
+}
+
+function landingArt() {
+  // Three horizontal bands of the same picture (one download); on scroll each
+  // band shifts sideways by at most 12px (style.css).
+  const band = (i) => h("div", { class: `art-band art-band-${i}` },
     h("picture", {},
       h("source", { media: "(min-width: 900px)", srcset: "img/static4-w.webp", type: "image/webp" }),
-      h("img", { src: "img/static4-p.webp", alt: "", decoding: "async" })),
+      h("img", { src: "img/static4-p.webp", alt: "", decoding: "async" })));
+  return h("div", { class: "landing-art", "aria-hidden": "true" },
+    band(1), band(2), band(3),
     h("span", { class: "deco deco-l" }, "+"),
     h("span", { class: "deco deco-r" }, "+"),
     svg("svg", { class: "deco deco-star", viewBox: "0 0 24 24", fill: "none",
       stroke: "currentColor", "stroke-width": "1.2" },
       svg("path", { d: "M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z" })));
+}
 
+function renderHero() {
+  const s = countryData && countryData.summary;
   const text = h("div", { class: "landing-text" },
     h("div", { class: "kickers" },
       h("span", { class: "kicker" }, s ? `ISSP · ${s.n_countries} countries` : "ISSP 2022"),
       h("span", { class: "kicker" }, "Fieldwork 2021–25")),
     h("h1", {}, "The Hunt", h("br"), "and the Harvest"),
-    h("p", { class: "lede" },
-      "Two partners each say who does what at home, then see where your answers differ, " +
-      (s ? `next to what a ${s.n_countries}-country survey found.` : "next to what an international survey found.")));
-
-  const bottom = h("div", { class: "landing-bottom" },
-    s ? renderFinding(s) : null,
-    h("div", { class: "landing-actions" },
-      h("button", { type: "button", class: "primary pill", onclick: () => { location.hash = "#/tool"; } },
-        "Try it together"),
-      h("div", { class: "landing-links" },
-        h("a", { href: "#/countries" }, "Read the analysis"),
-        privacyLabel())));
-
-  return [art, h("div", { class: "landing-inner" }, text, bottom)];
+    h("p", { class: "lede" }, "Who cares for sick family? Women and men remember it differently."));
+  return h("section", { class: "hero", "data-reveal": "scroll" },
+    h("div", { class: "hero-sticky" },
+      landingArt(),
+      h("div", { class: "landing-inner" }, text, s ? renderFinding(s) : null)));
 }
 
 // --- The glowing gap (UI brief section 4) -------------------------------------
@@ -224,21 +255,301 @@ function renderFinding(s) {
     label: "Gap between the share of women and the share of men saying the woman " +
       `usually looks after sick family. ${women} percent of women, ${men} percent of men.`,
   });
+  // The dot and ring start together, half way, and move apart as you scroll.
+  // Offsets in cqw (1% of the track's width), so only transform moves them.
+  const { start } = heroMarks(s.women_pct_mean, s.men_pct_mean, 0);
+  track.classList.add("track-meet");
+  track.style.setProperty("--from-dot", `${(start - s.women_pct_mean).toFixed(2)}cqw`);
+  track.style.setProperty("--from-ring", `${(start - s.men_pct_mean).toFixed(2)}cqw`);
 
   return h("section", { class: "finding", "aria-labelledby": "finding-title" },
     h("h2", { class: "kicker finding-panel-kicker", id: "finding-title" }, "What the survey found"),
     h("div", { class: "finding-figures" },
       h("div", {},
         h("p", { class: "figure-num" }, `${women}%`),
-        h("p", { class: "figure-caption" }, "of women say the woman usually looks after sick family")),
+        h("p", { class: "figure-caption" }, "of women say the woman usually does it")),
       h("div", { class: "figure-men" },
         h("p", { class: "figure-num" }, `${men}%`),
         h("p", { class: "figure-caption" }, "of men say so"))),
     track,
     h("div", { class: "track-ends", "aria-hidden": "true" }, h("span", {}, "0%"), h("span", {}, "100%")),
-    h("p", { class: "finding-note" }, "● women report   ○ men report   The glow is the gap."),
     h("p", { class: "finding-note" },
-      "Looking after sick family, average across countries. Men and women here are different households."));
+      `● women ○ men · ${s.n_countries}-country average, different households.`));
+}
+
+// What we found: the say_do.json verdict counts as two stacked bars, men
+// and women, on one scale of every country, so the two bars compare directly.
+// The unfilled end is the groups too small to call. Every segment is also
+// written out in text below its bar (the bar itself is hidden from screen
+// readers); the bars grow in with the same motion as the narrowing bar.
+const VERDICT_KEYS = [
+  ["clear_majority", "clear majority"],
+  ["clear_minority", "clear minority"],
+  ["unclear", "unclear"],
+];
+
+function verdictBar(sex, counts, total) {
+  const segs = stackSegments(counts, VERDICT_KEYS.map(([k]) => k), total);
+  const bar = h("div", { class: "vbar", "aria-hidden": "true" }, segs.map((s) => {
+    const seg = h("span", { class: `vseg vseg-${s.key.replace("_", "-")}` });
+    seg.style.setProperty("--start", String(s.start));
+    seg.style.setProperty("--width", String(s.width));
+    return seg;
+  }));
+  return h("li", { class: "vbar-row" },
+    h("p", { class: "vbar-label" }, SEX_LABEL[sex]),
+    bar,
+    h("ul", { class: "vbar-key" }, VERDICT_KEYS.map(([k, word]) =>
+      h("li", {}, h("span", { class: `vkey vseg-${k.replace("_", "-")}`, "aria-hidden": "true" }),
+        `${counts[k]} ${word}`))));
+}
+
+function renderFound() {
+  const head = h("h2", { id: "found-title" }, "What we found");
+  if (!sayDo) return h("section", { class: "story story-found", "aria-labelledby": "found-title" }, head);
+  const total = sayDo.countries.length;
+  const { man, woman } = sayDo.counts;
+  return h("section", { class: "story story-found", "aria-labelledby": "found-title" },
+    head,
+    h("ul", { class: "vbars", "data-reveal": "" },
+      verdictBar("man", man, total), verdictBar("woman", woman, total)),
+    h("p", { class: "vbar-note" },
+      `Too few answers to call: ${man.small_group} men’s groups, ${woman.small_group} women’s.`));
+}
+
+// Where the numbers come from: the sample flow as one narrowing bar. Bars
+// start full width and narrow to their share of everyone asked; the counts
+// run down from the first figure with them. The final figure is always in
+// the text (for screen readers and for no-motion); the running count beside
+// it is decoration, hidden from assistive tech.
+const FLOW_LABELS = {
+  all_respondents: "Everyone asked",
+  partnered: "Living with a partner",
+  shared_known: "Said who does what",
+  supporters: "Reject “he earns, she keeps house”",
+};
+
+function renderFlow() {
+  const steps = sampleFlow && sampleFlow.steps;
+  let list = null;
+  if (steps) {
+    const widths = funnelWidths(steps);
+    const first = steps[0].n;
+    list = h("ol", { class: "funnel", "data-reveal": "" }, steps.map((s, i) => {
+      const bar = h("div", { class: "funnel-bar", "aria-hidden": "true" });
+      bar.style.setProperty("--w", String(widths[i]));
+      return h("li", { class: "funnel-step" },
+        h("span", { class: "funnel-label" }, FLOW_LABELS[s.column] || s.column),
+        h("span", { class: "funnel-n" },
+          h("span", { class: "sr-only" }, formatCount(s.n)),
+          h("span", { class: "count", "aria-hidden": "true", "data-from": String(first),
+            "data-to": String(s.n) }, formatCount(s.n))),
+        bar);
+    }));
+  }
+  return h("section", { class: "story story-flow", "aria-labelledby": "flow-title" },
+    h("h2", { id: "flow-title" }, "Where the numbers come from"),
+    list);
+}
+
+// Find your country: one dot per country, women's share from say_do.json.
+// The dots are buttons (one tab stop; arrow keys move along the scale), and
+// the picked country's numbers and verdict words appear below.
+let storyPick = ""; // in memory only, like the country view's pick
+
+function renderCountryDots() {
+  const head = h("h2", { id: "dots-title" }, "Find your country");
+  if (!sayDo) return h("section", { class: "story story-dots", "aria-labelledby": "dots-title" }, head);
+  const min = sayDo.min_group;
+  const sorted = [...sayDo.countries].sort((a, b) => a.woman.share - b.woman.share ||
+    a.name.localeCompare(b.name));
+  const detail = h("div", { class: "dot-detail", "aria-live": "polite" });
+
+  const showDetail = () => {
+    const c = sorted.find((x) => x.code === storyPick);
+    if (!c) {
+      detail.replaceChildren(h("p", { class: "dot-hint" }, "Pick a dot."));
+      return;
+    }
+    const line = (sex) => h("p", { class: "dot-line" },
+      h("span", { class: "dot-sex" }, SEX_LABEL[sex]),
+      h("span", { class: "dot-pct" }, `${pct(c[sex].share)}%`),
+      h("span", { class: "dot-verdict" }, verdictWord(c[sex], min)));
+    detail.replaceChildren(h("p", { class: "dot-name" }, c.name), line("woman"), line("man"));
+  };
+
+  const lanes = sorted.map((c, i) => {
+    const small = c.woman.small_group;
+    const btn = h("button", {
+      type: "button",
+      class: small ? "cdot is-small" : "cdot",
+      "aria-label": `${c.name}, women ${pct(c.woman.share)}%${small ? `, fewer than ${min}` : ""}`,
+      "aria-pressed": String(c.code === storyPick),
+      tabindex: (storyPick ? c.code === storyPick : i === 0) ? "0" : "-1",
+      "data-code": c.code,
+    });
+    const lane = h("li", { class: "cdot-lane" }, btn);
+    const { dx, dy } = driftFrom(i);
+    lane.style.setProperty("--x", `${(c.woman.share * 100).toFixed(2)}%`);
+    lane.style.setProperty("--dx", `${dx}%`);
+    lane.style.setProperty("--dy", `${dy}px`);
+    return lane;
+  });
+  const buttons = lanes.map((l) => l.firstChild);
+
+  const dots = h("ul", { class: "cdots", "data-reveal": "", "aria-label": "Countries" }, lanes);
+  dots.addEventListener("click", (e) => {
+    const btn = e.target.closest(".cdot");
+    if (!btn) return;
+    storyPick = btn.dataset.code;
+    buttons.forEach((b) => {
+      b.setAttribute("aria-pressed", String(b === btn));
+      b.tabIndex = b === btn ? 0 : -1;
+    });
+    showDetail();
+  });
+  dots.addEventListener("keydown", (e) => {
+    const i = buttons.indexOf(document.activeElement);
+    if (i === -1) return;
+    const next = { ArrowRight: i + 1, ArrowUp: i + 1, ArrowLeft: i - 1, ArrowDown: i - 1,
+      Home: 0, End: buttons.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const to = buttons[Math.max(0, Math.min(buttons.length - 1, next))];
+    buttons.forEach((b) => { b.tabIndex = b === to ? 0 : -1; });
+    to.focus();
+  });
+  showDetail();
+
+  return h("section", { class: "story story-dots", "aria-labelledby": "dots-title" },
+    head,
+    h("p", {}, "By country: women in that last group whose home is shared."),
+    h("div", { class: "dots-chart" },
+      dots,
+      h("div", { class: "dots-axis", "aria-hidden": "true" },
+        h("span", {}, "0%"), h("span", {}, "50%"), h("span", {}, "100%"))),
+    h("p", { class: "dots-legend", "aria-hidden": "true" }, "◌ fewer than 50 answers"),
+    detail);
+}
+
+function renderCta() {
+  const n = sayDo ? sayDo.countries.length : null;
+  return h("section", { class: "story story-cta", "aria-labelledby": "cta-title" },
+    h("h2", { id: "cta-title" }, n ? `All ${n} countries` : "Every country"),
+    h("div", { class: "landing-actions" },
+      // A link, not a button: it goes to another page.
+      h("a", { class: "pill pill-link", href: "#/countries" }, "Explore the countries"),
+      h("div", { class: "landing-links" },
+        h("a", { href: "#/methods" }, "Read the analysis"))));
+}
+
+// Closing strip: quiet and still (no motion), pointing to the household tool.
+function renderClosing() {
+  return h("aside", { class: "closing-strip", "aria-label": "Household tool" },
+    h("p", {},
+      "Private tool for two to talk through who does what. Nothing stored or sent. ",
+      h("a", { href: "#/tool" }, "Open the household tool")));
+}
+
+// --- Story motion (only on the landing) --------------------------------------
+// Called after the landing is in the page; returns a function that undoes it.
+// Scroll-driven browsers: CSS does the moving; this only lays out the dots and
+// keeps the counts in step with the bars. Others: an IntersectionObserver adds
+// .is-in (CSS transitions do the moving) and the counts run on a timer of the
+// same duration and curve. Reduced motion: dots are laid out and nothing else.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const scrollLinked = typeof CSS !== "undefined" && CSS.supports("animation-timeline: view()");
+
+function startStory(root) {
+  const undo = [];
+  const moving = !reduceMotion.matches;
+  document.documentElement.classList.toggle("motion-io", moving && !scrollLinked);
+
+  // Dots: stack into rows so no two in a row are closer than one tap target.
+  const chart = root.querySelector(".cdots");
+  if (chart) {
+    const lanes = [...chart.children];
+    const places = lanes.map((l) => parseFloat(l.style.getPropertyValue("--x")));
+    const layout = () => {
+      const width = chart.clientWidth;
+      if (!width) return;
+      const target = parseFloat(getComputedStyle(chart).getPropertyValue("--hit-w")) || 32;
+      const { rows, count } = stackRows(places, (target / width) * 100);
+      lanes.forEach((l, i) => l.style.setProperty("--row", String(rows[i])));
+      chart.style.setProperty("--rows", String(count));
+    };
+    layout();
+    const ro = new ResizeObserver(layout);
+    ro.observe(chart);
+    undo.push(() => ro.disconnect());
+  }
+
+  if (!moving) return () => undo.forEach((f) => f());
+
+  const counts = [...root.querySelectorAll(".count")];
+  const setCounts = (p) => counts.forEach((el) => {
+    el.textContent = formatCount(countAt(Number(el.dataset.from), Number(el.dataset.to), p));
+  });
+
+  if (scrollLinked) {
+    // Read the bars' own scroll progress, so the counts match them exactly.
+    const funnel = root.querySelector(".funnel");
+    const bar = funnel && funnel.querySelector(".funnel-step:last-child .funnel-bar");
+    if (bar) {
+      let frame = 0;
+      // null while the scroll timeline is not yet active (first frames):
+      // the counts are then left as they are.
+      const sync = () => {
+        const anim = bar.getAnimations()[0];
+        const p = anim ? anim.effect.getComputedTiming().progress : null;
+        if (p !== null && p !== undefined) setCounts(p);
+      };
+      const tick = () => {
+        sync();
+        frame = requestAnimationFrame(tick);
+      };
+      setCounts(0); // the page opens at the top, above the bar
+      requestAnimationFrame(sync);
+      const io = new IntersectionObserver(([e]) => {
+        cancelAnimationFrame(frame);
+        if (e.isIntersecting) tick();
+      });
+      io.observe(funnel);
+      undo.push(() => { io.disconnect(); cancelAnimationFrame(frame); });
+    }
+    return () => undo.forEach((f) => f());
+  }
+
+  // Fallback: reveal once on entering the view; the hero moves on first scroll.
+  const dur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-3")) || 900;
+  const runCounts = () => {
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = (now - t0) / dur;
+      setCounts(p); // countAt eases p with the same curve as the CSS
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  setCounts(0);
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("is-in");
+      io.unobserve(e.target);
+      if (e.target.classList.contains("funnel")) runCounts();
+    }
+  }, { threshold: 0.25 });
+  root.querySelectorAll("[data-reveal='']").forEach((el) => io.observe(el));
+  const hero = root.querySelector(".hero");
+  const onScroll = () => {
+    if (window.scrollY <= 0) return;
+    hero.classList.add("is-in");
+    window.removeEventListener("scroll", onScroll);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  undo.push(() => { io.disconnect(); window.removeEventListener("scroll", onScroll); });
+  return () => undo.forEach((f) => f());
 }
 
 // --- Country view ------------------------------------------------------------
@@ -1048,9 +1359,10 @@ async function loadJson(path) {
 }
 
 async function start() {
-  [countryData, sayDo] = await Promise.all([
+  [countryData, sayDo, sampleFlow] = await Promise.all([
     loadJson("data/country_tasks.json"),
     loadJson("data/say_do.json"),
+    loadJson("data/sample_flow.json"),
   ]);
   render();
 }

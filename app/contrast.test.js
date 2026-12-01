@@ -22,6 +22,7 @@ const TEXT_PAIRS = [
 const NON_TEXT_PAIRS = [
   ["--line", "--bg"], // panel borders, track rule
   ["--accent", "--bg"], // focus ring, selected choice
+  ["--muted", "--bg"], // "clear minority" segment of the landing's verdict bars
 ];
 
 function rootTokens(css) {

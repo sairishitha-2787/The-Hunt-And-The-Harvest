@@ -145,3 +145,41 @@ def test_committed_say_do_matches_results_file():
                                     "ranked": 28, "small_group": 4}
     assert app["counts"]["woman"] == {"clear_majority": 6, "clear_minority": 8, "unclear": 16,
                                       "ranked": 30, "small_group": 2}
+
+
+# --- sample_flow.json (landing story) ---------------------------------------
+
+FLOW_CSV = """,all_respondents,partnered,shared_known,supporter_known,supporters
+AT,100,60,58,57,40
+DE,200,120,119,118,80
+TOTAL,300,180,177,175,120
+"""
+
+
+def test_sample_flow_takes_four_steps_from_total_row():
+    out = export.build_sample_flow(FLOW_CSV)
+    assert out["steps"] == [{"column": "all_respondents", "n": 300},
+                            {"column": "partnered", "n": 180},
+                            {"column": "shared_known", "n": 177},
+                            {"column": "supporters", "n": 120}]
+    assert out["source"] == "results/sample_flow.csv"
+
+
+@pytest.mark.parametrize("text", [
+    "",                                                                      # empty
+    FLOW_CSV.replace("TOTAL", "ALL"),                                        # no TOTAL row
+    FLOW_CSV + "TOTAL,300,180,177,175,120\n",                                # two TOTAL rows
+    FLOW_CSV.replace("shared_known", "shared"),                              # column missing
+    FLOW_CSV.replace("TOTAL,300,180,177", "TOTAL,300,180,190"),              # grows
+])
+def test_sample_flow_rejects_bad_input(text):
+    with pytest.raises((KeyError, ValueError)):
+        export.build_sample_flow(text)
+
+
+def test_committed_sample_flow_matches_results_file():
+    """app/data/sample_flow.json is the TOTAL row of results/sample_flow.csv."""
+    import json
+    app = json.loads(export.SAMPLE_FLOW_OUT.read_text(encoding="utf-8"))
+    assert app == export.build_sample_flow(export.SAMPLE_FLOW_CSV.read_text(encoding="utf-8"))
+    assert [s["n"] for s in app["steps"]] == [45762, 27392, 26897, 16300]

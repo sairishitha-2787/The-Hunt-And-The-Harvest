@@ -1,14 +1,16 @@
 """Export aggregate figures for the app in app/.
 
 Usage (after scripts/say_do_gap.py has made results/perception_gap.json and
-results/say_do_by_country.json):
+results/say_do_by_country.json, and scripts/build_sample.py has made
+results/sample_flow.csv):
     python scripts/export_app_data.py
 
-Reads only those two results files (aggregate results). Never reads data/.
+Reads only those three results files (aggregate results). Never reads data/.
 
 Writes (aggregate only, safe to commit):
     app/data/country_tasks.json   for the household tool
     app/data/say_do.json          for the country view (#/countries)
+    app/data/sample_flow.json     for the landing story (#/)
 
 country_tasks.json
 ------------------
@@ -32,8 +34,17 @@ is copied as it is. Two things are added, both read off the copied values:
     (whole CI above 50%, taken from the clear_majority flag), clear_minority
     (ci_high below 0.5), unclear (otherwise), null for small groups;
   - counts per sex of those verdicts (the page's headline numbers).
+
+sample_flow.json
+----------------
+Four steps of the TOTAL row of results/sample_flow.csv, copied as they are:
+all respondents -> living with a partner -> household split known ->
+supporters. The supporter_known column is left out (the landing shows four
+steps). Each step must be no larger than the one before.
 """
 
+import csv
+import io
 import json
 from pathlib import Path
 
@@ -42,6 +53,8 @@ RESULTS = ROOT / "results" / "perception_gap.json"
 OUT = ROOT / "app" / "data" / "country_tasks.json"
 SAY_DO_RESULTS = ROOT / "results" / "say_do_by_country.json"
 SAY_DO_OUT = ROOT / "app" / "data" / "say_do.json"
+SAMPLE_FLOW_CSV = ROOT / "results" / "sample_flow.csv"
+SAMPLE_FLOW_OUT = ROOT / "app" / "data" / "sample_flow.json"
 
 # Same order as definitions.md (v39-v44).
 TASK_ORDER = ["laundry", "plan_activities", "care_sick", "groceries", "cleaning", "meals"]
@@ -193,6 +206,37 @@ def build_say_do(results: dict) -> dict:
     }
 
 
+# Columns of results/sample_flow.csv shown on the landing, in order.
+FLOW_STEPS = ["all_respondents", "partnered", "shared_known", "supporters"]
+
+
+def build_sample_flow(csv_text: str, source: str = "results/sample_flow.csv") -> dict:
+    """TOTAL row of sample_flow.csv -> the landing's four-step sample flow."""
+    rows = list(csv.reader(io.StringIO(csv_text)))
+    if not rows:
+        raise ValueError("Empty sample flow")
+    header = rows[0]
+    missing = [c for c in FLOW_STEPS if c not in header]
+    if missing:
+        raise KeyError(f"sample flow is missing columns {missing}")
+    totals = [r for r in rows[1:] if r and r[0] == "TOTAL"]
+    if len(totals) != 1:
+        raise ValueError(f"Expected one TOTAL row, found {len(totals)}")
+    total = totals[0]
+    steps = []
+    for col in FLOW_STEPS:
+        n = int(total[header.index(col)])
+        if steps and n > steps[-1]["n"]:
+            raise ValueError(f"{col} ({n}) is larger than {steps[-1]['column']}")
+        steps.append({"column": col, "n": n})
+    return {
+        "description": ("Respondents at each step of the sample, all 32 countries together "
+                        "(TOTAL row). Unweighted counts."),
+        "source": source,
+        "steps": steps,
+    }
+
+
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -212,6 +256,11 @@ def main() -> None:
     small = sum(say_do["counts"][s]["small_group"] for s in SEXES)
     print(f"Wrote {SAY_DO_OUT.relative_to(ROOT)}: {len(say_do['countries'])} countries x "
           f"{len(SEXES)} sexes, {small} small groups (n < {say_do['min_group']}).")
+
+    flow = build_sample_flow(SAMPLE_FLOW_CSV.read_text(encoding="utf-8"))
+    write_json(SAMPLE_FLOW_OUT, flow)
+    print(f"Wrote {SAMPLE_FLOW_OUT.relative_to(ROOT)}: "
+          + " -> ".join(str(s["n"]) for s in flow["steps"]))
 
 
 if __name__ == "__main__":
