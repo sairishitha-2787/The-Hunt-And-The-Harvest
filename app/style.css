@@ -812,7 +812,10 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
     height: 180px;
     background: linear-gradient(180deg, rgb(3 8 12 / 0), rgb(3 8 12));
   }
-  .deco-l { left: 72px; top: 150px; }
+  /* Between the kicker row (ends 67px down) and the title's line box (starts
+     at 108px): both are fixed, while the title grows with the width, so at
+     150px the mark sat on the "T" from about 1180 to 1440px. */
+  .deco-l { left: 72px; top: 80px; }
   .deco-r { right: 72px; top: 150px; }
   .deco-star { left: auto; right: 18%; top: 210px; width: 22px; height: 22px; }
   /* The star moves in one piece: its beam runs the full height of the art,
