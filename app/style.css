@@ -1074,7 +1074,9 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
   }
 }
 @media (min-width: 1100px) and (max-width: 1439px) {
-  .gutter-art.wrap-wide::before, .gutter-art.wrap-wide::after { content: none; }
+  /* No room on Methods yet. background: none as well, or Chrome still
+     downloads the art for the panels it does not draw. */
+  .gutter-art.wrap-wide::before, .gutter-art.wrap-wide::after { content: none; background: none; }
 }
 
 /* --- Country view: verdict cards, chart toggle, table in <details> ------- */

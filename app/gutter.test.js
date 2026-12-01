@@ -49,3 +49,11 @@ test("only Countries and Methods get the gutter art", () => {
   assert.ok(lines.some((l) => l.includes('"/methods"')));
   assert.ok(lines.some((l) => l.includes('"/countries"')));
 });
+
+test("Methods panels hidden below 1440px also drop the art, so it is not downloaded", () => {
+  const narrow = mediaBlocks(/min-width:\s*1100px\)\s*and\s*\(max-width:\s*1439px/).join("\n");
+  const rule = narrow.match(/\.gutter-art\.wrap-wide::before[^{]*\{([^}]*)\}/);
+  assert.ok(rule, "no rule hiding the Methods panels below 1440px");
+  assert.match(rule[1], /content:\s*none/);
+  assert.match(rule[1], /background:\s*none/, "hidden panels must not keep a background image");
+});
