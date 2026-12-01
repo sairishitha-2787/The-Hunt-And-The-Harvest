@@ -1,6 +1,6 @@
 // UI for the site. All state lives in the `state` variable below: nothing is
 // stored in localStorage or cookies, and nothing is sent anywhere. The URL
-// holds only the page name (#/, #/countries, #/methods), never an answer or a
+// holds only the page name (#/, #/tool, #/countries, #/methods), never an answer or a
 // name. Refreshing the page clears everything.
 
 import { ANSWERS, QUESTIONS } from "./questions.js";
@@ -22,7 +22,7 @@ let state = freshState();
 
 function freshState() {
   return {
-    screen: "landing", // landing -> intro -> answer-A -> pass -> answer-B -> reveal <-> planner
+    screen: "intro", // intro -> answer-A -> pass -> answer-B -> reveal <-> planner
     nameA: "",
     nameB: "",
     country: "", // code from country_tasks.json, or "" for none
@@ -66,20 +66,20 @@ const nameOf = (who) => (who === "A" ? state.nameA : state.nameB);
 const otherOf = (who) => (who === "A" ? "B" : "A");
 
 // --- Routing ---------------------------------------------------------------
-// Hash routes work on static hosting with no server rules. The household tool
-// lives at #/. Leaving it for another page clears the session (names and
-// answers), so coming back starts at the landing and never shows anyone's
-// answers again. routeOf(), navVisible() and clearsSession() live in
-// routes.js so they can be tested without a DOM.
+// Hash routes work on static hosting with no server rules. The landing is #/
+// and the household tool lives at #/tool. Leaving the tool for another page
+// clears the session (names and answers), so coming back starts at setup and
+// never shows anyone's answers again. routeOf(), navVisible() and
+// clearsSession() live in routes.js so they can be tested without a DOM.
 const ROUTES = {
-  "/": () => screens[state.screen](),
+  "/": renderLanding,
+  "/tool": () => screens[state.screen](),
   "/countries": renderCountries,
   "/methods": renderMethods,
 };
 
 // --- Rendering -------------------------------------------------------------
 const screens = {
-  landing: renderLanding,
   intro: renderIntro,
   "answer-A": () => renderAnswers("A"),
   pass: renderPass,
@@ -129,7 +129,7 @@ function render() {
   if (clearsSession(lastRoute, route)) state = freshState();
   lastRoute = route;
   updateNav(route);
-  const isLanding = route === "/" && state.screen === "landing";
+  const isLanding = route === "/";
   app.className = isLanding ? "landing" : route === "/methods" ? "wrap wrap-wide" : "wrap";
   app.replaceChildren(...ROUTES[route]());
   window.scrollTo(0, 0);
@@ -185,7 +185,7 @@ function renderLanding() {
   const bottom = h("div", { class: "landing-bottom" },
     s ? renderFinding(s) : null,
     h("div", { class: "landing-actions" },
-      h("button", { type: "button", class: "primary pill", onclick: () => go("intro") },
+      h("button", { type: "button", class: "primary pill", onclick: () => { location.hash = "#/tool"; } },
         "Try it together"),
       h("div", { class: "landing-links" },
         h("a", { href: "#/countries" }, "Read the analysis"),
