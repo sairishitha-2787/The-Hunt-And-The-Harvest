@@ -62,14 +62,3 @@ export function describePosition(position, nameA, nameB) {
     default: throw new Error(`Unknown position: ${position}`);
   }
 }
-
-/**
- * Does this position count as "the woman always or usually does it",
- * the measure behind the country figures? womanIs is "A", "B" or null.
- * Returns null when it can't be said (no woman chosen, or third person),
- * matching ISSP, where third-person answers are left out.
- */
-export function womanDoesIt(position, womanIs) {
-  if (position === null || (womanIs !== "A" && womanIs !== "B")) return null;
-  return womanIs === "A" ? position <= 1 : position >= 3;
-}

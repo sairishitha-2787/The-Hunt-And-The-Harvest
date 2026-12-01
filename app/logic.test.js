@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from "./logic.js";
+import { compare, describePosition, fromPosition, toPosition } from "./logic.js";
 import { ANSWERS, QUESTIONS } from "./questions.js";
 
 test("toPosition: partner A's answers run 0 to 4", () => {
@@ -70,17 +70,6 @@ test("describePosition uses the partners' names", () => {
   assert.equal(describePosition(3, "Ana", "Ben"), "Usually Ben");
   assert.equal(describePosition(4, "Ana", "Ben"), "Always Ben");
   assert.equal(describePosition(null, "Ana", "Ben"), "A third person");
-});
-
-test("womanDoesIt matches 'always or usually the woman'", () => {
-  assert.equal(womanDoesIt(0, "A"), true);
-  assert.equal(womanDoesIt(1, "A"), true);
-  assert.equal(womanDoesIt(2, "A"), false);
-  assert.equal(womanDoesIt(3, "A"), false);
-  assert.equal(womanDoesIt(3, "B"), true);
-  assert.equal(womanDoesIt(1, "B"), false);
-  assert.equal(womanDoesIt(null, "A"), null);
-  assert.equal(womanDoesIt(0, null), null);
 });
 
 test("questions: 6 ISSP items first, then 4 invisible-work items", () => {

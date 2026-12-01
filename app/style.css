@@ -263,13 +263,6 @@ button:active { transform: translateY(1px); }
 
 .cards { list-style: none; margin: 0; padding: 0; }
 .card { margin: 0 0 12px; }
-.country {
-  font-size: 0.9375rem;
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.country + .country { border-top: 0; padding-top: 0; margin-top: 6px; }
 
 /* --- Questions: one per screen ----------------------------------------- */
 .turn { margin: 0 0 20px; font-weight: 600; }
@@ -330,7 +323,6 @@ form .choice { margin-top: 16px; }
 .reveal-row .track-ends span:nth-child(2) { text-align: center; }
 .reveal-row .track-ends span:last-child { text-align: right; }
 .says { margin: 8px 0 0; font-size: 0.9375rem; }
-.reveal-row .country { border-top: 0; padding-top: 0; margin-top: 6px; color: var(--muted); }
 button.pill.primary { margin-top: 24px; }
 
 /* --- Conversation starters --------------------------------------------- */

@@ -4,7 +4,7 @@
 // name. Refreshing the page clears everything.
 
 import { ANSWERS, QUESTIONS } from "./questions.js";
-import { compare, describePosition, fromPosition, toPosition, womanDoesIt } from "./logic.js";
+import { compare, describePosition, fromPosition, toPosition } from "./logic.js";
 import { agreedAssignment, gap, load, parseHours, suggestions } from "./planner.js";
 import { CLOSING, INTRO as TALK_INTRO, starters } from "./talk.js";
 import { NAV_LINKS, clearsSession, navVisible, routeOf } from "./routes.js";
@@ -1024,32 +1024,6 @@ function renderPass() {
   ];
 }
 
-// One line per task: the country figure, plus (if the couple said which of
-// them is the woman) whether each answer counts as "the woman does it".
-function countryLines(q, A, B) {
-  if (!q.issp || !state.country || !countryData) return null;
-  const c = countryData.countries[state.country];
-  const t = c.tasks[q.id];
-  if (t.men_pct === null || t.women_pct === null) {
-    return h("p", { class: "country" }, `${c.name}: too few survey respondents for this task.`);
-  }
-  let yours = "";
-  if (state.womanIs) {
-    const counts = (who, pos) => {
-      const w = womanDoesIt(pos, state.womanIs);
-      return `${nameOf(who)} ${w === null ? "n/a" : w ? "yes" : "no"}`;
-    };
-    yours = ` You: ${counts("A", A)}, ${counts("B", B)}.`;
-  }
-  return h("p", { class: "country" },
-    `${c.name}: men ${fmtPct(t.men_pct)}, women ${fmtPct(t.women_pct)} say the woman does it.` +
-    yours);
-}
-
-function fmtPct(x) {
-  return `${Math.round(x)}%`;
-}
-
 function revealRows() {
   return QUESTIONS.map((q) => {
     const A = toPosition(state.answers.A[q.id], "A");
@@ -1107,15 +1081,13 @@ function revealRow({ q, A, B, verdict }) {
       label: `${both} Result: ${VERDICT_TEXT[verdict]}.` }),
     h("div", { class: "track-ends", "aria-hidden": "true" }, scaleEnds().map((t) => h("span", {}, t))),
     // Same facts as the track's spoken label, so hidden from screen readers.
-    h("p", { class: "says", "aria-hidden": "true" }, both),
-    countryLines(q, A, B));
+    h("p", { class: "says", "aria-hidden": "true" }, both));
 }
 
 function renderReveal() {
   const rows = revealRows();
   const count = (v) => rows.filter((r) => r.verdict === v).length;
   const allAgree = count("agree") === rows.length;
-  const country = state.country && countryData ? countryData.countries[state.country] : null;
 
   return [
     h("h1", {}, allAgree ? "Where you agree" : "Where you differ"),
@@ -1123,14 +1095,14 @@ function renderReveal() {
     h("p", { class: "legend", "aria-hidden": "true" },
       h("span", {}, `● ${state.nameA}`), h("span", {}, `○ ${state.nameB}`),
       h("span", {}, "The glow marks two or more steps apart.")),
+    // The tool compares the two partners only; survey figures are on the
+    // landing and the Country view, never set against one household.
+    h("p", { class: "hint" },
+      "This compares the two of you in one household, not your household with the survey."),
     h("h2", {}, "Household tasks"),
     h("ul", { class: "reveal-rows" }, rows.filter((r) => r.q.issp).map(revealRow)),
     h("h2", {}, "Invisible work"),
     h("ul", { class: "reveal-rows" }, rows.filter((r) => !r.q.issp).map(revealRow)),
-    country
-      ? h("p", { class: "hint" },
-          "Survey men and women are different households.")
-      : null,
     ...talkSection(rows),
     h("button", { type: "button", class: "primary pill", onclick: () => go("planner") },
       "Plan who does what"),
