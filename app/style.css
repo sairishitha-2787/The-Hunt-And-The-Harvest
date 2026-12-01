@@ -441,7 +441,9 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
    clear of the title's first letter. */
 .deco-l { left: 22px; top: 68px; }
 .deco-r { right: 22px; top: 68px; }
-.deco-star { left: 300px; top: 112px; width: 16px; height: 16px; opacity: 1; }
+/* Placed from the text column (at most 480px, centred), not the screen edge:
+   at a fixed 300px it sat on the title between about 800 and 900px. */
+.deco-star { left: calc(max(0px, (100% - 480px) / 2) + 300px); top: 112px; width: 16px; height: 16px; opacity: 1; }
 
 .landing-inner {
   position: relative;
