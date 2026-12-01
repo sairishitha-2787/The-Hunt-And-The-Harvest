@@ -154,7 +154,7 @@ The tool in `app/` asks two partners, separately, who does each of the 6 ISSP ta
 
 **Third person.** Both partners say a third person does it → **agree**. Only one says so → **disagree**, since one partner says the couple doesn't do the task at all.
 
-**Country figures** (6 ISSP tasks only) come from `results/perception_gap.json` via `scripts/export_app_data.py`: the weighted % of partnered men and of partnered women saying the woman always or usually does the task, third-person answers excluded. They are hidden (null) under the same small-group rule as Session 2 (fewer than 50 respondents of either sex). If the couple says which partner is the woman, each answer is also shown as counting, or not, as "the woman does it" by that same measure. Men and women in the survey come from different households, and the tool says so next to the figures.
+**No survey comparison.** The tool compares the two partners in one household with each other only. It does not set their answers against the survey: setup asks for the two names and nothing else, and the reveal says it compares two people in one household, not a household with the survey. The survey figures are shown on the landing page and the Country view.
 
 **Planner** (`app/planner.js`). After the reveal, each task gets an assignment and an optional number of hours a week for the whole task.
 
@@ -186,3 +186,4 @@ The tool in `app/` asks two partners, separately, who does each of the 6 ISSP ta
 - Nov 18, 2026: "Household tool" section added (positions, agreement rule, third-person rule, country figures). Changes no analysis result.
 - Nov 23, 2026: planner rules added to "Household tool" (starting assignment, 50/50 split for shared and alternate, "someone else" counts 0 and is never suggested, household vs total mode, hours 0–168 with comma decimals, at most 3 suggestions, one per task, ties prefer shared). Changes no analysis result.
 - Nov 29, 2026: country view (`app/data/say_do.json`) labels each ranked group by the existing rule in `harvest_hunt.sensitivity`: clear majority if the whole 95% CI is above 50%, clear minority if the whole CI is below 50% (`ci_high` < 0.5), unclear if the CI includes 50%. Small groups (n < 50) get no verdict and are not counted. The labels are read off the copied CIs; no estimate is recomputed. Changes no analysis result.
+- Dec 1, 2026: country comparison removed from the household tool. The reveal no longer shows a country's figures per task or whether each answer counts as "the woman does it", and setup no longer asks for a country or which partner is the woman. The tool compares the two partners only. Changes no analysis result.
