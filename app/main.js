@@ -134,10 +134,12 @@ function focusHeading() {
   }
 }
 
-// The page box for a route.
+// The page box for a route. Countries and Methods also get the desktop
+// gutter art (style.css, 1100px and up).
 function mainClass(route) {
   if (route === "/") return "landing";
-  return route === "/methods" ? "wrap wrap-wide" : "wrap";
+  if (route === "/methods") return "wrap wrap-wide gutter-art";
+  return route === "/countries" ? "wrap gutter-art" : "wrap";
 }
 
 let lastRoute = routeOf(location.hash);
