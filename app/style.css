@@ -812,10 +812,15 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
   /* The star moves in one piece: its beam runs the full height of the art,
      so any band edge across it tore it. Band 1 is the top 45% plus the
      whole right half; with cover at 55% 45%, the star's glow starts at 55%
-     of the width at any desktop size. Bands 2 and 3 keep the lower-left. */
+     of the width at any desktop size. Bands 2 and 3 keep the lower-left.
+     Bands 2 and 3 paint over band 1 and reach 1px past each edge they
+     share with the band below: two antialiased edges meeting on a
+     fractional device pixel (devicePixelRatio 1.25) left a dark hairline. */
   .art-band-1 { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 45%, 0 45%); }
-  .art-band-2 { clip-path: polygon(0 45%, 50% 45%, 50% 70%, 0 70%); }
-  .art-band-3 { clip-path: polygon(0 70%, 50% 70%, 50% 100%, 0 100%); }
+  .art-band-2 { clip-path: polygon(0 calc(45% - 1px), calc(50% + 1px) calc(45% - 1px),
+    calc(50% + 1px) 70%, 0 70%); }
+  .art-band-3 { clip-path: polygon(0 calc(70% - 1px), calc(50% + 1px) calc(70% - 1px),
+    calc(50% + 1px) 100%, 0 100%); }
 
   .site-nav-inner { padding: 0 72px; } /* lines up with the landing text */
   .landing-inner {
