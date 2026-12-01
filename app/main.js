@@ -155,7 +155,9 @@ function render() {
   updateNav(route);
   const isLanding = route === "/";
   app.className = mainClass(route);
-  app.replaceChildren(...ROUTES[route]());
+  // Screens leave out optional parts as null (e.g. the first-question hint);
+  // replaceChildren would print those as text, so drop them here, as h() does.
+  app.replaceChildren(...ROUTES[route]().filter((c) => c !== null && c !== undefined && c !== false));
   window.scrollTo(0, 0);
   if (isLanding) stopStory = startStory(app);
   // Move focus to the new heading so screen readers announce the new screen.
