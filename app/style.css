@@ -406,7 +406,10 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
 .landing-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .art-band { position: absolute; inset: 0; }
 /* The top band moves right, away from the title: its star beam must never
-   slide under text (checked on real pixels at 1536px). */
+   slide under text (checked on real pixels at 1536px). The shift runs from
+   900px only: below that the bands are stacked strips and the star's beam
+   crosses the band 1/2 edge, so shifting them apart split it (up to 20px
+   at 390px in WebKit). */
 .art-band-1 { clip-path: inset(0 0 55% 0); --shift: 12px; }
 .art-band-2 { clip-path: inset(45% 0 30% 0); --shift: -8px; }
 .art-band-3 { clip-path: inset(70% 0 0 0); --shift: 6px; }
@@ -899,7 +902,7 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
        scrolling while the dot and ring move apart. */
     .hero { height: calc(100svh - var(--nav-h, 0px) + 50svh); }
     .hero-sticky { position: sticky; top: 0; }
-    .track-meet .track-dot, .track-meet .track-ring, .track-meet .track-gap, .art-band img {
+    .track-meet .track-dot, .track-meet .track-ring, .track-meet .track-gap {
       animation-timing-function: var(--ease);
       animation-fill-mode: both;
       animation-timeline: scroll(root);
@@ -908,7 +911,13 @@ a.pill-link:hover { text-decoration: underline; text-underline-offset: 4px; }
     .track-meet .track-dot { animation-name: meet-dot; }
     .track-meet .track-ring { animation-name: meet-ring; }
     .track-meet .track-gap { animation-name: meet-gap; }
-    .art-band img { animation-name: band-shift; animation-range: 0 100svh; }
+    @media (min-width: 900px) {
+      .art-band img {
+        animation: band-shift var(--ease) both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100svh;
+      }
+    }
 
     /* Men's bar grows first, then women's, as the pair scrolls in. */
     .vbars { view-timeline: --vbars block; }
