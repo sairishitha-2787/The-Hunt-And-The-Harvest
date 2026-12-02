@@ -394,6 +394,9 @@ input.invalid { border-color: var(--accent); border-width: 2px; }
   overflow-x: clip; /* not hidden: sticky and view timelines need the page to scroll */
   flex: 1 0 auto;
 }
+/* A figure waiting for its data file (main.js, slot()): it already takes its
+   final box, so showing it moves nothing; until then it is not drawn. */
+.is-pending { visibility: hidden; }
 .hero { position: relative; }
 .hero-sticky {
   position: relative;

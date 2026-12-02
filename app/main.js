@@ -25,6 +25,7 @@ document.getElementById("app").replaceWith(app);
 let countryData = null; // app/data/country_tasks.json, for the landing hero's figures
 let sayDo = null; // app/data/say_do.json, for the country view and the landing dots
 let sampleFlow = null; // app/data/sample_flow.json, for the landing story
+let loading = true; // until all three files have arrived (or failed)
 
 let state = freshState();
 
@@ -193,8 +194,47 @@ function privacyLabel() {
 // to scroll where the browser supports scroll-driven animations; otherwise
 // startStory() below adds .is-in from an IntersectionObserver. With reduced
 // motion everything is drawn in its final place and nothing moves.
+//
+// The landing does not wait for the data: its text, layout and art are drawn
+// at once, and each part made from data starts as a slot (slot() below) that
+// fillLanding() swaps for the real part, or removes, when the files arrive.
 function renderLanding() {
   return [renderHero(), renderFound(), renderFlow(), renderCountryDots(), renderCta(), renderClosing()];
+}
+
+// A placeholder for a part of the landing made from data. It takes the
+// part's final box, so nothing visible moves when the part arrives; what
+// would hold a figure is .is-pending (hidden, and hidden from screen readers).
+// FIG stands in for a count of up to two digits, so text wraps as it will.
+const FIG = "\u2007\u2007"; // two figure spaces
+function slot(name, el) {
+  el.classList.add("slot");
+  el.setAttribute("data-slot", name);
+  return el;
+}
+
+// Swaps every slot on the landing for its part, now that the data is here
+// (or for nothing, when its file failed), then restarts the story motion so
+// it sees the new parts. Only these parts change: no re-render, so scroll
+// position and focus are kept.
+const SLOT_PARTS = {
+  kicker: (old) => heroKicker(old),
+  finding: () => heroFinding(),
+  vbars: () => verdictBars(),
+  "vbar-note": () => vbarNote(),
+  funnel: () => funnelList(),
+  dots: () => renderCountryDots(),
+  cta: () => ctaTitle(),
+};
+
+function fillLanding() {
+  for (const el of app.querySelectorAll(".slot")) {
+    const part = SLOT_PARTS[el.getAttribute("data-slot")](el);
+    if (part) el.replaceWith(part);
+    else el.remove();
+  }
+  stopStory();
+  stopStory = startStory(app);
 }
 
 function landingArt() {
@@ -215,17 +255,40 @@ function landingArt() {
 }
 
 function renderHero() {
-  const s = countryData && countryData.summary;
   const text = h("div", { class: "landing-text" },
     h("div", { class: "kickers" },
-      h("span", { class: "kicker" }, s ? `ISSP · ${s.n_countries} countries` : "ISSP 2022"),
+      heroKicker(),
       h("span", { class: "kicker" }, "Fieldwork 2021–25")),
     h("h1", {}, "The Hunt", h("br"), "and the Harvest"),
     h("p", { class: "lede" }, "Who cares for sick family? Women and men remember it differently."));
   return h("section", { class: "hero", "data-reveal": "scroll" },
     h("div", { class: "hero-sticky" },
       landingArt(),
-      h("div", { class: "landing-inner" }, text, s ? renderFinding(s) : null)));
+      h("div", { class: "landing-inner" }, text, heroFinding())));
+}
+
+// The first kicker; without the file it names the survey. When it replaces
+// its placeholder (`old`) it keeps at least the placeholder's width, so
+// "Fieldwork" beside it (from 900px) does not move: the count's digits are
+// narrower than the figure spaces that held their place.
+function heroKicker(old) {
+  if (loading) {
+    return slot("kicker", h("span", { class: "kicker is-pending", "aria-hidden": "true" },
+      `ISSP · ${FIG} countries`));
+  }
+  const s = countryData && countryData.summary;
+  const kicker = h("span", { class: "kicker" }, s ? `ISSP · ${s.n_countries} countries` : "ISSP 2022");
+  if (old) kicker.style.setProperty("min-width", `${old.offsetWidth}px`);
+  return kicker;
+}
+
+// The finding panel appears whole when the data arrives: the hero is a full
+// screen tall and the panel sits at its foot (below 900px) or in its own
+// grid column (from 900px), so adding it moves nothing else.
+function heroFinding() {
+  if (loading) return slot("finding", h("div", { hidden: true }));
+  const s = countryData && countryData.summary;
+  return s ? renderFinding(s) : null;
 }
 
 // --- The glowing gap (UI brief section 4) -------------------------------------
@@ -291,8 +354,10 @@ const VERDICT_KEYS = [
   ["unclear", "unclear"],
 ];
 
+// counts is null while the data loads: the row is drawn with its label and
+// an empty bar, and the key (the counts) is held hidden in its place.
 function verdictBar(sex, counts, total) {
-  const segs = stackSegments(counts, VERDICT_KEYS.map(([k]) => k), total);
+  const segs = counts ? stackSegments(counts, VERDICT_KEYS.map(([k]) => k), total) : [];
   const bar = h("div", { class: "vbar", "aria-hidden": "true" }, segs.map((s) => {
     const seg = h("span", { class: `vseg vseg-${s.key.replace("_", "-")}` });
     seg.style.setProperty("--start", String(s.start));
@@ -302,22 +367,40 @@ function verdictBar(sex, counts, total) {
   return h("li", { class: "vbar-row" },
     h("p", { class: "vbar-label" }, SEX_LABEL[sex]),
     bar,
-    h("ul", { class: "vbar-key" }, VERDICT_KEYS.map(([k, word]) =>
-      h("li", {}, h("span", { class: `vkey vseg-${k.replace("_", "-")}`, "aria-hidden": "true" }),
-        `${counts[k]} ${word}`))));
+    h("ul", counts ? { class: "vbar-key" } : { class: "vbar-key is-pending", "aria-hidden": "true" },
+      VERDICT_KEYS.map(([k, word]) =>
+        h("li", {}, h("span", { class: `vkey vseg-${k.replace("_", "-")}`, "aria-hidden": "true" }),
+          `${counts ? counts[k] : FIG} ${word}`))));
+}
+
+function verdictBars() {
+  if (loading) {
+    return slot("vbars", h("ul", { class: "vbars" },
+      verdictBar("man", null, 0), verdictBar("woman", null, 0)));
+  }
+  if (!sayDo) return null;
+  const total = sayDo.countries.length;
+  const { man, woman } = sayDo.counts;
+  return h("ul", { class: "vbars", "data-reveal": "" },
+    verdictBar("man", man, total), verdictBar("woman", woman, total));
+}
+
+function vbarNote() {
+  if (loading) {
+    return slot("vbar-note", h("p", { class: "vbar-note is-pending", "aria-hidden": "true" },
+      `Too few answers to call: ${FIG} men’s groups, ${FIG} women’s.`));
+  }
+  if (!sayDo) return null;
+  const { man, woman } = sayDo.counts;
+  return h("p", { class: "vbar-note" },
+    `Too few answers to call: ${man.small_group} men’s groups, ${woman.small_group} women’s.`);
 }
 
 function renderFound() {
-  const head = h("h2", { id: "found-title" }, "What we found");
-  if (!sayDo) return h("section", { class: "story story-found", "aria-labelledby": "found-title" }, head);
-  const total = sayDo.countries.length;
-  const { man, woman } = sayDo.counts;
   return h("section", { class: "story story-found", "aria-labelledby": "found-title" },
-    head,
-    h("ul", { class: "vbars", "data-reveal": "" },
-      verdictBar("man", man, total), verdictBar("woman", woman, total)),
-    h("p", { class: "vbar-note" },
-      `Too few answers to call: ${man.small_group} men’s groups, ${woman.small_group} women’s.`));
+    h("h2", { id: "found-title" }, "What we found"),
+    verdictBars(),
+    vbarNote());
 }
 
 // Where the numbers come from: the sample flow as one narrowing bar. Bars
@@ -332,27 +415,37 @@ const FLOW_LABELS = {
   supporters: "Reject “he earns, she keeps house”",
 };
 
-function renderFlow() {
-  const steps = sampleFlow && sampleFlow.steps;
-  let list = null;
-  if (steps) {
-    const widths = funnelWidths(steps);
-    const first = steps[0].n;
-    list = h("ol", { class: "funnel", "data-reveal": "" }, steps.map((s, i) => {
-      const bar = h("div", { class: "funnel-bar", "aria-hidden": "true" });
-      bar.style.setProperty("--w", String(widths[i]));
-      return h("li", { class: "funnel-step" },
-        h("span", { class: "funnel-label" }, FLOW_LABELS[s.column] || s.column),
-        h("span", { class: "funnel-n" },
-          h("span", { class: "sr-only" }, formatCount(s.n)),
-          h("span", { class: "count", "aria-hidden": "true", "data-from": String(first),
-            "data-to": String(s.n) }, formatCount(s.n))),
-        bar);
-    }));
+function funnelList() {
+  if (loading) {
+    // The steps' names are drawn now; each count (a no-break space keeps its
+    // line) and bar is held hidden in its row.
+    return slot("funnel", h("ol", { class: "funnel" }, Object.values(FLOW_LABELS).map((label) =>
+      h("li", { class: "funnel-step" },
+        h("span", { class: "funnel-label" }, label),
+        h("span", { class: "funnel-n is-pending", "aria-hidden": "true" }, "\u00a0"),
+        h("div", { class: "funnel-bar is-pending", "aria-hidden": "true" })))));
   }
+  const steps = sampleFlow && sampleFlow.steps;
+  if (!steps) return null;
+  const widths = funnelWidths(steps);
+  const first = steps[0].n;
+  return h("ol", { class: "funnel", "data-reveal": "" }, steps.map((s, i) => {
+    const bar = h("div", { class: "funnel-bar", "aria-hidden": "true" });
+    bar.style.setProperty("--w", String(widths[i]));
+    return h("li", { class: "funnel-step" },
+      h("span", { class: "funnel-label" }, FLOW_LABELS[s.column] || s.column),
+      h("span", { class: "funnel-n" },
+        h("span", { class: "sr-only" }, formatCount(s.n)),
+        h("span", { class: "count", "aria-hidden": "true", "data-from": String(first),
+          "data-to": String(s.n) }, formatCount(s.n))),
+      bar);
+  }));
+}
+
+function renderFlow() {
   return h("section", { class: "story story-flow", "aria-labelledby": "flow-title" },
     h("h2", { id: "flow-title" }, "Where the numbers come from"),
-    list);
+    funnelList());
 }
 
 // Find your country: one dot per country, women's share from say_do.json.
@@ -360,8 +453,22 @@ function renderFlow() {
 // the picked country's numbers and verdict words appear below.
 let storyPick = ""; // in memory only, like the country view's pick
 
+const dotsLead = () => h("p", {}, "By country: women in that last group whose home is shared.");
+const dotsAxis = () => h("div", { class: "dots-axis", "aria-hidden": "true" },
+  h("span", {}, "0%"), h("span", {}, "50%"), h("span", {}, "100%"));
+
 function renderCountryDots() {
   const head = h("h2", { id: "dots-title" }, "Find your country");
+  if (loading) {
+    // How many rows the dots take depends on the data, so the chart starts
+    // one row high; the legend and the picked-country box wait hidden.
+    return slot("dots", h("section", { class: "story story-dots", "aria-labelledby": "dots-title" },
+      head,
+      dotsLead(),
+      h("div", { class: "dots-chart" }, h("ul", { class: "cdots" }), dotsAxis()),
+      h("p", { class: "dots-legend is-pending", "aria-hidden": "true" }, `◌ fewer than ${FIG} answers`),
+      h("div", { class: "dot-detail is-pending", "aria-hidden": "true" })));
+  }
   if (!sayDo) return h("section", { class: "story story-dots", "aria-labelledby": "dots-title" }, head);
   const min = sayDo.min_group;
   const sorted = [...sayDo.countries].sort((a, b) => a.woman.share - b.woman.share ||
@@ -426,19 +533,22 @@ function renderCountryDots() {
 
   return h("section", { class: "story story-dots", "aria-labelledby": "dots-title" },
     head,
-    h("p", {}, "By country: women in that last group whose home is shared."),
-    h("div", { class: "dots-chart" },
-      dots,
-      h("div", { class: "dots-axis", "aria-hidden": "true" },
-        h("span", {}, "0%"), h("span", {}, "50%"), h("span", {}, "100%"))),
-    h("p", { class: "dots-legend", "aria-hidden": "true" }, "◌ fewer than 50 answers"),
+    dotsLead(),
+    h("div", { class: "dots-chart" }, dots, dotsAxis()),
+    h("p", { class: "dots-legend", "aria-hidden": "true" }, `◌ fewer than ${min} answers`),
     detail);
 }
 
+// "Every country" until the count is known (and if it never is).
+function ctaTitle() {
+  const n = !loading && sayDo ? sayDo.countries.length : null;
+  const title = h("h2", { id: "cta-title" }, n ? `All ${n} countries` : "Every country");
+  return loading ? slot("cta", title) : title;
+}
+
 function renderCta() {
-  const n = sayDo ? sayDo.countries.length : null;
   return h("section", { class: "story story-cta", "aria-labelledby": "cta-title" },
-    h("h2", { id: "cta-title" }, n ? `All ${n} countries` : "Every country"),
+    ctaTitle(),
     h("div", { class: "landing-actions" },
       // A link, not a button: it goes to another page.
       h("a", { class: "pill pill-link", href: "#/countries" }, "Explore the countries"),
@@ -611,6 +721,10 @@ function pickedCard(c, minGroup) {
 }
 
 function renderCountries() {
+  if (loading) {
+    return [h("h1", {}, "Depends on who you ask"), gapLabel(),
+      h("p", { class: "hint" }, "Loading the country figures…")];
+  }
   if (!sayDo) {
     return [
       h("h1", {}, "Depends on who you ask"),
@@ -1299,13 +1413,22 @@ async function loadJson(path) {
   }
 }
 
+// The landing is drawn straight away and its figures fill in (fillLanding);
+// any other page opened directly waits for the data, as before. If the
+// country view was opened while the data loaded, it is drawn again with it.
 async function start() {
-  [countryData, sayDo, sampleFlow] = await Promise.all([
+  const data = Promise.all([
     loadJson("data/country_tasks.json"),
     loadJson("data/say_do.json"),
     loadJson("data/sample_flow.json"),
   ]);
-  render();
+  if (routeOf(location.hash) === "/") render();
+  [countryData, sayDo, sampleFlow] = await data;
+  loading = false;
+  const route = routeOf(location.hash);
+  if (!rendered) render();
+  else if (route === "/") fillLanding();
+  else if (route === "/countries") render();
 }
 
 window.addEventListener("hashchange", render);
